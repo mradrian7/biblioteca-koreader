@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- Inicio, módulo Sorpréndeme: mejor alineación y balance, a pedido de Mariano. La portada ocupa todo el alto útil, con el borde superior a la altura de la etiqueta del módulo vecino, y el dado queda alineado a la izquierda con el título y a ras de la base de la portada. La fila Sorpréndeme/Frase pasa de 390 a 340 px. La frase usa 38, 34 o 30 px según su largo, para que entre. Simulador con 0 errores y sin desborde.
 - Inicio, módulo Sorpréndeme rediseñado a pedido de Mariano («mejora el diseño», «el botón de abrir que sea el título»). Ahora tiene portada de 156×234 con sombra a la izquierda; a la derecha, la etiqueta (tocable, lleva a la pantalla Sorpréndeme), el título a 32 px y el autor en gris, y abajo el dado para pedir otro libro. Se quitó el botón «Abrir»: tocar el título o la portada abre el libro. Simulador con 0 errores y sin desborde.
 - Inicio, módulo Sorpréndeme: se añadió la portada del libro (112×168 px, la real o la tipográfica) a la izquierda del título y el autor, y se quitó la línea de estado («Nunca abierto» / «Vas en el …»), a pedido de Mariano. Los módulos de la fila pasan de 360 a 390 px de alto. Simulador con 0 errores y sin desborde.
 - Repositorio creado en GitHub (privado) con el plugin, las pruebas y el ejemplo del periódico.

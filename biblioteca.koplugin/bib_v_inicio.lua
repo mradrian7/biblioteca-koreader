@@ -105,8 +105,10 @@ local function modulo_sorpresa(P, e, ancho, alto)
         P:reconstruir("ui")
     end, { lado_icono = 40 })
     local sombra = U.px(6)
-    local pw = U.px(156)
-    local ph = math.min(ih - sombra, math.floor(pw * 3 / 2))
+    -- La portada ocupa todo el alto útil: su borde superior queda a la altura de la
+    -- etiqueta del módulo vecino y el inferior, alineado con la base del dado.
+    local ph = ih - sombra
+    local pw = math.floor(ph * 2 / 3)
     local portada = U.tocable(U.portada(libro, pw, ph,
         { sombra = sombra, tam_titulo = 22, tam_autor = 14, relleno = 12, lineas_titulo = 5 }), abrir)
     local tw = iw - pw - sombra - U.px(20)
@@ -117,11 +119,8 @@ local function modulo_sorpresa(P, e, ancho, alto)
         U.hueco_v(8),
         U.parrafo(libro.autor or "", "sans", 26, tw, { color = U.GRIS_TEXTO, lineas_max = 2 }),
     }), abrir)
-    local libre = ih - etiqueta:getSize().h - U.px(14) - titulo:getSize().h - dado:getSize().h
-    local textos = U.columna({
-        etiqueta, U.hueco_v(14), titulo, U.hueco_v_px(libre),
-        U.caja({ ancho = tw, alinear = "right" }, dado),
-    })
+    local libre = ph + sombra - etiqueta:getSize().h - U.px(14) - titulo:getSize().h - dado:getSize().h
+    local textos = U.columna({ etiqueta, U.hueco_v(14), titulo, U.hueco_v_px(libre), dado })
     return P:modulo(ancho, alto, U.fila({ portada, U.hueco_h(20), textos }, "top"))
 end
 
@@ -133,7 +132,7 @@ local function modulo_frase(P, e, ancho, alto)
     local autor = frase.autor and U.parrafo(frase.autor, "sans", 26, iw, { color = U.GRIS_TEXTO, lineas_max = 2 })
         or U.hueco_v(0)
     local disponible = alto - 2 * rel - 2 * U.px(3) - arriba:getSize().h - autor:getSize().h - U.px(16 + 14)
-    local tam = (#frase.texto <= 60) and 38 or 34
+    local tam = (#frase.texto <= 50) and 38 or (#frase.texto <= 80 and 34 or 30)
     local lineas = math.max(1, math.floor(disponible / (U.px(tam) * 1.25)))
     local cita = U.parrafo("«" .. frase.texto .. "»", "serif_ita", tam, iw, { lineas_max = lineas, interlineado = 0.2 })
     local libre = alto - 2 * rel - 2 * U.px(3) - arriba:getSize().h - cita:getSize().h - autor:getSize().h - U.px(14)
@@ -174,7 +173,7 @@ end
 local function pagina1(P, e)
     local actual = D.leyendo_ahora()
     local mitad = math.floor((P.CW - U.px(24)) / 2)
-    local alto_mod = U.px(390)
+    local alto_mod = U.px(340)
     local arriba = {
         P:cabecera(D.saludo(), subtitulo_estado()),
         U.hueco_v(26),

@@ -1,5 +1,6 @@
 --[[
 RSS: noticias descargadas por el plugin «News downloader» de KOReader.
+Arriba, botones para filtrar por categoría (campo `categoria` de cada fuente).
 Las fuentes se configuran con «Fuentes» (la lista de feeds de KOReader) y
 «Actualizar» descarga lo nuevo (necesita wifi). Cada noticia es un EPUB;
 tocarla la abre en KOReader.
@@ -11,9 +12,60 @@ local U = require("bib_ui")
 local V = {}
 
 local POR_PAGINA = 6
+local POR_PAGINA_CON_CATEGORIAS = 5
 
-function V.paginas()
-    return math.max(1, math.ceil(#D.rss_noticias() / POR_PAGINA))
+--- Noticias de la categoría elegida (todas si no hay categoría).
+local function filtradas(e)
+    local todas = D.rss_noticias()
+    if not (e and e.categoria) then return todas end
+    local res = {}
+    for _, n in ipairs(todas) do
+        if n.categoria == e.categoria then table.insert(res, n) end
+    end
+    return res
+end
+
+local function por_pagina()
+    return (#D.rss_categorias() > 0) and POR_PAGINA_CON_CATEGORIAS or POR_PAGINA
+end
+
+function V.paginas(P, e)
+    return math.max(1, math.ceil(#filtradas(e) / por_pagina()))
+end
+
+--- Botones de categoría; pasan a una segunda línea si no caben.
+local function categorias(P, e, cats)
+    local opciones = { { texto = "Todas", valor = nil } }
+    for _, c in ipairs(cats) do table.insert(opciones, { texto = c, valor = c }) end
+    local filas, actual, ancho = {}, {}, 0
+    local hueco = U.px(12)
+    for _, o in ipairs(opciones) do
+        local activa = e.categoria == o.valor
+        local b = U.boton(o.texto, function()
+            e.categoria = o.valor
+            e.pagina = 1
+            P:reconstruir("ui")
+        end, { negro = activa, alto = 64, tam = 26, relleno_h = 22 })
+        local w = b:getSize().w
+        if #actual > 0 and ancho + hueco + w > P.CW then
+            table.insert(filas, U.fila(actual))
+            actual, ancho = {}, 0
+        end
+        if #actual > 0 then
+            table.insert(actual, U.hueco_h_px(hueco))
+            ancho = ancho + hueco
+        end
+        table.insert(actual, b)
+        ancho = ancho + w
+    end
+    if #actual > 0 then table.insert(filas, U.fila(actual)) end
+    local col = {}
+    for i, f in ipairs(filas) do
+        if i > 1 then table.insert(col, U.hueco_v(12)) end
+        table.insert(col, f)
+    end
+    return U.caja({ ancho = P.CW, relleno = { 18, 0, 18, 0 }, lados = { abajo = true }, borde = U.px(3) },
+        U.columna(col))
 end
 
 --- Instancia del plugin News downloader, o nil si está desactivado.
@@ -75,7 +127,13 @@ end
 
 function V.construir(P, e)
     e.pagina = e.pagina or 1
-    local noticias = D.rss_noticias()
+    local cats = D.rss_categorias()
+    if e.categoria then
+        local existe = false
+        for _, c in ipairs(cats) do if c == e.categoria then existe = true end end
+        if not existe then e.categoria = nil end
+    end
+    local noticias = filtradas(e)
     local fuentes = D.rss_fuentes()
 
     local actualizar = U.boton("Actualizar", function() V.actualizar(P) end,
@@ -83,7 +141,8 @@ function V.construir(P, e)
     local editar = U.boton("Fuentes", function() V.fuentes(P) end, { alto = 80, tam = 30 })
     local datos = {}
     if fuentes then table.insert(datos, fuentes .. (fuentes == 1 and " fuente" or " fuentes")) end
-    table.insert(datos, #noticias .. (#noticias == 1 and " noticia" or " noticias"))
+    table.insert(datos, #noticias .. (#noticias == 1 and " noticia" or " noticias")
+        .. (e.categoria and (" en " .. e.categoria) or ""))
     if noticias[1] then table.insert(datos, "última " .. D.hace(noticias[1].fecha)) end
 
     local arriba = {
@@ -94,7 +153,18 @@ function V.construir(P, e)
         U.caja({ ancho = P.CW, relleno = { 14, 0, 14, 0 }, lados = { abajo = true }, borde = U.px(3) },
             U.linea(table.concat(datos, " · "), "sans_neg", 28, { ancho_max = P.CW })),
     }
+    if #cats > 0 then table.insert(arriba, categorias(P, e, cats)) end
     local abajo = {}
+
+    if #noticias == 0 and e.categoria then
+        table.insert(arriba, U.hueco_v(40))
+        table.insert(arriba, U.parrafo("No hay noticias de " .. e.categoria .. ".", "serif_neg", 44, P.CW))
+        table.insert(arriba, U.hueco_v(20))
+        table.insert(arriba, U.parrafo("Toca «Actualizar» con el wifi encendido para descargar lo nuevo.",
+            "sans", 30, P.CW, { color = U.GRIS_TEXTO }))
+        table.insert(abajo, P:nav("diario"))
+        return P:componer(arriba, abajo)
+    end
 
     if #noticias == 0 then
         table.insert(arriba, U.hueco_v(40))
@@ -107,10 +177,11 @@ function V.construir(P, e)
         return P:componer(arriba, abajo)
     end
 
-    local total = math.max(1, math.ceil(#noticias / POR_PAGINA))
+    local n_pag = por_pagina()
+    local total = math.max(1, math.ceil(#noticias / n_pag))
     if e.pagina > total then e.pagina = total end
-    local desde = (e.pagina - 1) * POR_PAGINA + 1
-    local hasta = math.min(#noticias, desde + POR_PAGINA - 1)
+    local desde = (e.pagina - 1) * n_pag + 1
+    local hasta = math.min(#noticias, desde + n_pag - 1)
     for i = desde, hasta do
         table.insert(arriba, fila(P, noticias[i], i == hasta))
     end

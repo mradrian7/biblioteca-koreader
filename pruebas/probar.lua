@@ -145,6 +145,34 @@ probar_vista("rss", { pagina = 1 }, "RSS noticias")
 probar_vista("rss", { pagina = 2 }, "RSS página 2")
 probar_vista("inicio", { pagina = 1 }, "Inicio con RSS")
 if #require("bib_datos").rss_noticias() ~= 10 then fallo("RSS: se esperaban 10 noticias, hay " .. #require("bib_datos").rss_noticias()) end
+-- RSS con categorías (campos propios en feed_config.lua)
+do
+    local D = require("bib_datos")
+    local original = D.rss_config
+    D.rss_config = function()
+        return {
+            { "https://a/feed", categoria = "Venezuela", fuente = "El Pitazo", carpeta = "Fuente 1" },
+            { "https://b/feed", categoria = "Mundo", fuente = "Al Jazeera", carpeta = "fuente 2" },
+            { "https://c/feed", categoria = "Economía", fuente = "CNBC", carpeta = "No existe" },
+            { "https://d/feed" },
+        }, true
+    end
+    local cats = D.rss_categorias()
+    if table.concat(cats, ",") ~= "Venezuela,Mundo,Economía" then fallo("RSS: categorías " .. table.concat(cats, ",")) end
+    local n_ven, n_sin = 0, 0
+    for _, n in ipairs(D.rss_noticias()) do
+        if n.categoria == "Venezuela" then
+            n_ven = n_ven + 1
+            if n.fuente ~= "El Pitazo" then fallo("RSS: nombre de fuente " .. tostring(n.fuente)) end
+        elseif not n.categoria then n_sin = n_sin + 1 end
+    end
+    if n_ven ~= 3 or n_sin ~= 4 then fallo("RSS: reparto por categoría " .. n_ven .. "/" .. n_sin) end
+    probar_vista("rss", { pagina = 1 }, "RSS categorías: Todas")
+    probar_vista("rss", { pagina = 1, categoria = "Venezuela" }, "RSS categorías: Venezuela")
+    probar_vista("rss", { pagina = 1, categoria = "Economía" }, "RSS categoría vacía")
+    probar_vista("rss", { pagina = 1, categoria = "Borrada" }, "RSS categoría que ya no existe")
+    D.rss_config = original
+end
 if NOTICIAS_SYNC < 11 or NOTICIAS_SYNC % 10 == 0 then fallo("RSS: actualizar/fuentes no llamaron a News downloader (" .. NOTICIAS_SYNC .. ")") end
 
 -- botón ☰

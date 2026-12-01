@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- RSS con categorías, a pedido de Mariano. Arriba hay botones para filtrar (Todas y una por categoría; si no caben, pasan a una segunda línea), y la elegida va en negro. Cada noticia muestra el nombre del medio en lugar del título del canal. Los datos salen de los campos `categoria`, `fuente` y `carpeta` de `feed_config.lua`. Con categorías se ven 5 noticias por página. Probado en el simulador (0 errores, 4 casos nuevos) y en una vista previa dibujada.
 - La sección «Diario» de la barra inferior pasa a llamarse «Prensa», a pedido de Mariano.
 - Corregido: «Fuentes» y «Actualizar» del RSS decían «Activa el plugin News downloader» aunque estaba activo, como vio Mariano en el Kindle. El código lo buscaba como `ui.news_downloader`, pero KOReader registra cada plugin con el nombre de su carpeta (`ui.newsdownloader`). Ahora prueba los dos nombres y, si no, lo pide a `PluginLoader`. La prueba del simulador usa el nombre real.
 - Salir: el gesto de deslizar hacia abajo desde arriba se reemplazó por un botón de menú ☰, como el de KOReader, a pedido de Mariano. Está arriba a la derecha en Inicio, Libros, Diario y Notas, y abre un menú con Explorador de archivos, Historial, Menú de KOReader y Cerrar KOReader. Primero se puso una ✕, pero Mariano pidió el ☰. Simulador con 0 errores y una prueba nueva del menú.

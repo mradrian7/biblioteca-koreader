@@ -494,17 +494,54 @@ function D.rss_carpeta()
     return base .. "/news/"
 end
 
+--- Fuentes de feed_config.lua (lista vacía si no hay archivo).
+--- Cada fuente puede llevar campos propios que News downloader ignora:
+---   categoria = "Mundo", fuente = "Al Jazeera" (nombre a mostrar),
+---   carpeta = "Al Jazeera" (comienzo del nombre de la carpeta que crea News downloader,
+---   que es el título del canal RSS).
+function D.rss_config()
+    local ruta = D.rss_carpeta() .. "feed_config.lua"
+    if lfs.attributes(ruta, "mode") ~= "file" then return {}, false end
+    local ok, conf = pcall(dofile, ruta)
+    if ok and type(conf) == "table" then return conf, true end
+    return {}, false
+end
+
 --- Cantidad de fuentes configuradas en feed_config.lua (nil si no hay archivo).
 function D.rss_fuentes()
-    local ruta = D.rss_carpeta() .. "feed_config.lua"
-    if lfs.attributes(ruta, "mode") ~= "file" then return nil end
-    local ok, conf = pcall(dofile, ruta)
-    if ok and type(conf) == "table" then return #conf end
-    return nil
+    local conf, hay = D.rss_config()
+    if not hay then return nil end
+    return #conf
+end
+
+--- Categorías de las fuentes, en el orden del archivo.
+function D.rss_categorias()
+    local res, visto = {}, {}
+    for _, f in ipairs(D.rss_config()) do
+        local c = type(f) == "table" and f.categoria
+        if type(c) == "string" and c ~= "" and not visto[c] then
+            visto[c] = true
+            table.insert(res, c)
+        end
+    end
+    return res
+end
+
+local function minusculas(s) return (s or ""):lower() end
+
+--- Busca la fuente del archivo que corresponde a una carpeta de noticias.
+local function fuente_de_carpeta(conf, carpeta)
+    local c = minusculas(carpeta)
+    for _, f in ipairs(conf) do
+        if type(f) == "table" and type(f.carpeta) == "string" and f.carpeta ~= "" then
+            local buscar = minusculas(f.carpeta)
+            if c == buscar or c:sub(1, #buscar) == buscar then return f end
+        end
+    end
 end
 
 --- Noticias descargadas, la más nueva primero:
---- { ruta, titulo, fuente, fecha (os.time) }
+--- { ruta, titulo, fuente, categoria (o nil), fecha (os.time) }
 function D.rss_noticias()
     local res = {}
     local raiz = D.rss_carpeta():gsub("/+$", "")
@@ -534,6 +571,14 @@ function D.rss_noticias()
         end
     end
     pcall(recorrer, raiz, nil, 0)
+    local conf = D.rss_config()
+    for _, n in ipairs(res) do
+        local f = fuente_de_carpeta(conf, n.fuente)
+        if f then
+            n.categoria = f.categoria
+            if type(f.fuente) == "string" and f.fuente ~= "" then n.fuente = f.fuente end
+        end
+    end
     table.sort(res, function(a, b) return a.fecha > b.fecha end)
     return res
 end

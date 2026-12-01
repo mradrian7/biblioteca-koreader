@@ -63,7 +63,7 @@ end
 local Pantalla = require("bib_pantalla")
 _G.NOTICIAS_SYNC = 0
 local ui = { filesearcher = { onShowFileSearch = function() end },
-    news_downloader = { lazyInitialization = function() end,
+    newsdownloader = { lazyInitialization = function() end,
         loadConfigAndProcessFeeds = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 1 end,
         viewFeedList = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 10 end },
     history = { onShowHist = function() table.insert(PULSADOS, "historial") end },

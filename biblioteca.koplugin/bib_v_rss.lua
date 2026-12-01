@@ -17,10 +17,18 @@ function V.paginas()
 end
 
 --- Instancia del plugin News downloader, o nil si está desactivado.
+--- KOReader guarda cada plugin con el nombre de su carpeta («newsdownloader»).
 local function lector(P)
-    local nd = P.ui and P.ui.news_downloader
-    if nd and nd.lazyInitialization then
-        pcall(nd.lazyInitialization, nd)
+    local ui = P.ui or {}
+    local nd = ui.newsdownloader or ui.news_downloader
+    if not nd then
+        local ok, PluginLoader = pcall(require, "pluginloader")
+        if ok and PluginLoader.getPluginInstance then
+            nd = PluginLoader:getPluginInstance("newsdownloader")
+        end
+    end
+    if nd and nd.loadConfigAndProcessFeeds then
+        if nd.lazyInitialization then pcall(nd.lazyInitialization, nd) end
         return nd
     end
 end

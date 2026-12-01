@@ -81,48 +81,48 @@ end
 local function modulo_sorpresa(P, e, ancho, alto)
     local rel = U.px(28)
     local iw = ancho - 2 * rel - 2 * U.px(3)
+    local ih = alto - 2 * rel - 2 * U.px(3)
     local libro = e.sorpresa and D.libro(e.sorpresa)
     if not libro then
         libro = D.sorpresa({ sin_empezar = true }) or D.sorpresa({})
         e.sorpresa = libro and libro.ruta
     end
-    local arriba = U.extremos(U.etiqueta("Sorpréndeme"), U.icono("dado", 40), iw)
-    local cuerpo
-    if libro then
-        D.estado(libro)
-        if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
-        local pw, ph = U.px(112), U.px(168)
-        local tw = iw - pw - U.px(20)
-        local textos = U.columna({
-            U.parrafo(libro.titulo, "serif_neg", 34, tw, { lineas_max = 2, interlineado = 0.08 }),
-            U.hueco_v(6),
-            U.linea(libro.autor or "", "sans", 26, { ancho_max = tw }),
-        })
-        cuerpo = U.tocable(U.fila({
-            U.portada(libro, pw, ph, { tam_titulo = 20, tam_autor = 14, relleno = 10, lineas_titulo = 4 }),
-            U.hueco_h(20),
-            U.caja({ alto = ph, valinear = "center" }, textos),
-        }, "top"), function() P:ir("sorpresa", { ruta = libro.ruta, motivo = false, sin_resultado = false }) end)
-    else
-        cuerpo = U.parrafo("No hay libros en la carpeta.", "sans", 28, iw)
+    if not libro then
+        return P:modulo(ancho, alto, U.columna({
+            U.etiqueta("Sorpréndeme"), U.hueco_v(24),
+            U.parrafo("No hay libros en la carpeta.", "sans", 28, iw, { color = U.GRIS_TEXTO }),
+        }))
     end
-    local otro = U.circulo("otro", function()
+    if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
+
+    -- Portada con sombra a todo el alto; a su lado etiqueta, título, autor y el dado.
+    -- Tocar la portada o el título abre el libro; la etiqueta lleva a Sorpréndeme.
+    local function abrir() P:abrir_libro(libro) end
+    local dado = U.circulo("dado", function()
         e.sorpresa = nil
-        local nuevo = D.sorpresa({ sin_empezar = true }, libro and { [libro.ruta] = true } or nil)
+        local nuevo = D.sorpresa({ sin_empezar = true }, { [libro.ruta] = true })
         e.sorpresa = nuevo and nuevo.ruta
         P:reconstruir("ui")
-    end, { lado_icono = 36 })
-    local abrir = U.boton("Abrir", function() P:abrir_libro(libro) end,
-        { negro = true, ancho = iw - otro:getSize().w - U.px(14) })
-    local botones = U.fila({ abrir, U.hueco_h(14), otro })
-    local libre = alto - 2 * rel - 2 * U.px(3) - arriba:getSize().h - cuerpo:getSize().h - botones:getSize().h
-    return P:modulo(ancho, alto, U.columna({
-        arriba,
-        U.hueco_v_px(math.floor(libre / 2)),
-        cuerpo,
-        U.hueco_v_px(libre - math.floor(libre / 2)),
-        botones,
-    }))
+    end, { lado_icono = 40 })
+    local sombra = U.px(6)
+    local pw = U.px(156)
+    local ph = math.min(ih - sombra, math.floor(pw * 3 / 2))
+    local portada = U.tocable(U.portada(libro, pw, ph,
+        { sombra = sombra, tam_titulo = 22, tam_autor = 14, relleno = 12, lineas_titulo = 5 }), abrir)
+    local tw = iw - pw - sombra - U.px(20)
+    local etiqueta = U.tocable(U.etiqueta("Sorpréndeme"),
+        function() P:ir("sorpresa", { ruta = libro.ruta, motivo = false, sin_resultado = false }) end)
+    local titulo = U.tocable(U.columna({
+        U.parrafo(libro.titulo, "serif_neg", 32, tw, { lineas_max = 3, interlineado = 0.06 }),
+        U.hueco_v(8),
+        U.parrafo(libro.autor or "", "sans", 26, tw, { color = U.GRIS_TEXTO, lineas_max = 2 }),
+    }), abrir)
+    local libre = ih - etiqueta:getSize().h - U.px(14) - titulo:getSize().h - dado:getSize().h
+    local textos = U.columna({
+        etiqueta, U.hueco_v(14), titulo, U.hueco_v_px(libre),
+        U.caja({ ancho = tw, alinear = "right" }, dado),
+    })
+    return P:modulo(ancho, alto, U.fila({ portada, U.hueco_h(20), textos }, "top"))
 end
 
 local function modulo_frase(P, e, ancho, alto)

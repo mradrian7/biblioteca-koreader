@@ -541,7 +541,9 @@ local function fuente_de_carpeta(conf, carpeta)
 end
 
 --- Noticias descargadas, la más nueva primero:
---- { ruta, titulo, fuente, categoria (o nil), fecha (os.time) }
+--- { ruta, titulo, fuente, categoria (o nil), fecha (os.time), publicada }
+--- publicada = true si la fecha es la de publicación (viene en el nombre del archivo);
+--- si no, es la fecha de descarga.
 function D.rss_noticias()
     local res = {}
     local raiz = D.rss_carpeta():gsub("/+$", "")
@@ -565,7 +567,8 @@ function D.rss_noticias()
                     else
                         fecha = lfs.attributes(ruta, "modification") or 0
                     end
-                    table.insert(res, { ruta = ruta, titulo = base:gsub("_", " "), fuente = fuente or "RSS", fecha = fecha })
+                    table.insert(res, { ruta = ruta, titulo = base:gsub("_", " "), fuente = fuente or "RSS", fecha = fecha,
+                        publicada = aa ~= nil })
                 end
             end
         end
@@ -619,6 +622,19 @@ local MESES = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", 
     "septiembre", "octubre", "noviembre", "diciembre" }
 local MESES_CORTOS = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" }
 D.MESES_CORTOS = MESES_CORTOS
+
+--- Día y hora de una fecha: «Hoy, 14:05», «Ayer, 19:59» o «28 nov, 19:59».
+function D.dia_y_hora(t)
+    local d = os.date("*t", t)
+    local hoy = os.date("*t")
+    local ayer = os.date("*t", os.time() - 86400)
+    local hora = string.format("%d:%02d", d.hour, d.min)
+    if d.year == hoy.year and d.yday == hoy.yday then return "Hoy, " .. hora end
+    if d.year == ayer.year and d.yday == ayer.yday then return "Ayer, " .. hora end
+    local dia = d.day .. " " .. MESES_CORTOS[d.month]
+    if d.year ~= hoy.year then dia = dia .. " " .. d.year end
+    return dia .. ", " .. hora
+end
 
 function D.hora(t)
     local d = os.date("*t", t)

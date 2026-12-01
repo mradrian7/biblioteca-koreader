@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- RSS: cada noticia muestra el día y la hora de publicación («Hoy, 14:05», «Ayer, 19:59», «28 nov, 19:59»), a pedido de Mariano. Sale del nombre del archivo, donde News downloader pone la fecha que trae el feed. Si un archivo no la tiene, se muestra «Descargada hace…».
 - RSS con categorías, a pedido de Mariano. Arriba hay botones para filtrar (Todas y una por categoría; si no caben, pasan a una segunda línea), y la elegida va en negro. Cada noticia muestra el nombre del medio en lugar del título del canal. Los datos salen de los campos `categoria`, `fuente` y `carpeta` de `feed_config.lua`. Con categorías se ven 5 noticias por página. Probado en el simulador (0 errores, 4 casos nuevos) y en una vista previa dibujada.
 - La sección «Diario» de la barra inferior pasa a llamarse «Prensa», a pedido de Mariano.
 - Corregido: «Fuentes» y «Actualizar» del RSS decían «Activa el plugin News downloader» aunque estaba activo, como vio Mariano en el Kindle. El código lo buscaba como `ui.news_downloader`, pero KOReader registra cada plugin con el nombre de su carpeta (`ui.newsdownloader`). Ahora prueba los dos nombres y, si no, lo pide a `PluginLoader`. La prueba del simulador usa el nombre real.

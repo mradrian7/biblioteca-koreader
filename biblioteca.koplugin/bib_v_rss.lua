@@ -118,7 +118,8 @@ local function fila(P, n, ultima)
         U.hueco_v(8),
         U.parrafo(n.titulo, "serif_neg", 34, iw, { lineas_max = 2, interlineado = 0.1 }),
         U.hueco_v(6),
-        U.linea(D.hace(n.fecha), "sans", 26, { color = U.GRIS_TEXTO }),
+        U.linea(n.publicada and D.dia_y_hora(n.fecha) or ("Descargada " .. D.hace(n.fecha)),
+            "sans", 26, { color = U.GRIS_TEXTO }),
     }), U.icono("derecha", 36), P.CW)
     local caja = U.caja({ ancho = P.CW, relleno = { 20, 0, 20, 0 },
         lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(3) or 0 }, contenido)

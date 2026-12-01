@@ -90,15 +90,19 @@ local function modulo_sorpresa(P, e, ancho, alto)
     local cuerpo
     if libro then
         D.estado(libro)
-        local motivo = libro.abierto and (libro.estado == "terminado" and "Ya lo terminaste" or ("Vas en el " .. D.porcentaje(libro.porcentaje)))
-            or "Nunca abierto"
-        cuerpo = U.tocable(U.columna({
-            U.parrafo(libro.titulo, "serif_neg", 40, iw, { lineas_max = 2, interlineado = 0.08 }),
+        if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
+        local pw, ph = U.px(112), U.px(168)
+        local tw = iw - pw - U.px(20)
+        local textos = U.columna({
+            U.parrafo(libro.titulo, "serif_neg", 34, tw, { lineas_max = 2, interlineado = 0.08 }),
             U.hueco_v(6),
-            U.linea(libro.autor or "", "sans", 28, { ancho_max = iw }),
-            U.hueco_v(6),
-            U.linea(motivo, "sans", 26, { color = U.GRIS_TEXTO, ancho_max = iw }),
-        }), function() P:ir("sorpresa", { ruta = libro.ruta, motivo = false, sin_resultado = false }) end)
+            U.linea(libro.autor or "", "sans", 26, { ancho_max = tw }),
+        })
+        cuerpo = U.tocable(U.fila({
+            U.portada(libro, pw, ph, { tam_titulo = 20, tam_autor = 14, relleno = 10, lineas_titulo = 4 }),
+            U.hueco_h(20),
+            U.caja({ alto = ph, valinear = "center" }, textos),
+        }, "top"), function() P:ir("sorpresa", { ruta = libro.ruta, motivo = false, sin_resultado = false }) end)
     else
         cuerpo = U.parrafo("No hay libros en la carpeta.", "sans", 28, iw)
     end
@@ -170,7 +174,7 @@ end
 local function pagina1(P, e)
     local actual = D.leyendo_ahora()
     local mitad = math.floor((P.CW - U.px(24)) / 2)
-    local alto_mod = U.px(360)
+    local alto_mod = U.px(390)
     local arriba = {
         P:cabecera(D.saludo(), subtitulo_estado()),
         U.hueco_v(26),

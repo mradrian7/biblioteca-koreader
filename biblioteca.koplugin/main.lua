@@ -5,6 +5,8 @@ Biblioteca: pantalla de inicio propia para KOReader en el Kindle 11.
 - También desde el menú: Herramientas → Biblioteca, o con un gesto
   (acción «Biblioteca: abrir»).
 - Para salir al explorador de archivos: botón ☰ arriba a la derecha → «Explorador de archivos».
+- Al leer una noticia del RSS hay un botón «‹ RSS» arriba a la izquierda que
+  vuelve a la lista, en la misma categoría y página.
 ]]
 
 local Dispatcher = require("dispatcher")
@@ -28,9 +30,28 @@ function Biblioteca:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     local es_explorador = self.ui.document == nil
-    if es_explorador and G_reader_settings:nilOrTrue("biblioteca_al_iniciar") then
+    local pantalla = package.loaded["bib_pantalla"]
+    local regreso = type(pantalla) == "table" and pantalla.regreso
+    if es_explorador and (G_reader_settings:nilOrTrue("biblioteca_al_iniciar") or regreso) then
         UIManager:nextTick(function() self:onAbrirBiblioteca() end)
     end
+end
+
+--- En el lector: si es una noticia del RSS, pone el botón «‹ RSS» arriba a la izquierda.
+function Biblioteca:onReaderReady()
+    local doc = self.ui and self.ui.document
+    if not doc then return end
+    local ok, Volver = pcall(require, "bib_volver")
+    if not ok or not Volver.es_noticia(doc.file) then return end
+    local ok2, err = pcall(Volver.instalar, self.ui, function()
+        local okp, Pantalla = pcall(require, "bib_pantalla")
+        if okp and not Pantalla.regreso then
+            Pantalla.regreso = { vista = "rss", estado = { pagina = 1 } }
+        end
+        -- Cierra la noticia; al volver al explorador se abre la Biblioteca en el RSS.
+        self.ui:onHome()
+    end)
+    if not ok2 then logger.warn("Biblioteca: no se pudo poner el botón «RSS»", err) end
 end
 
 function Biblioteca:onAbrirBiblioteca()

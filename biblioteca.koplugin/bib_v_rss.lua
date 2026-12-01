@@ -25,12 +25,14 @@ local function filtradas(e)
     return res
 end
 
-local function por_pagina()
-    return (#D.rss_categorias() > 0) and POR_PAGINA_CON_CATEGORIAS or POR_PAGINA
+--- Noticias por página: las que caben de verdad (se calcula al construir la vista,
+--- con títulos de dos líneas como caso peor).
+local function por_pagina(P)
+    return (P and P._rss_por_pagina) or (#D.rss_categorias() > 0 and POR_PAGINA_CON_CATEGORIAS or POR_PAGINA)
 end
 
 function V.paginas(P, e)
-    return math.max(1, math.ceil(#filtradas(e) / por_pagina()))
+    return math.max(1, math.ceil(#filtradas(e) / por_pagina(P)))
 end
 
 --- Botones de categoría; pasan a una segunda línea si no caben.
@@ -123,7 +125,7 @@ local function fila(P, n, ultima)
     }), U.icono("derecha", 36), P.CW)
     local caja = U.caja({ ancho = P.CW, relleno = { 20, 0, 20, 0 },
         lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(3) or 0 }, contenido)
-    return U.tocable(caja, function() P:abrir_libro({ ruta = n.ruta }) end)
+    return U.tocable(caja, function() P:abrir_libro({ ruta = n.ruta, regresar = true }) end)
 end
 
 function V.construir(P, e)
@@ -178,7 +180,20 @@ function V.construir(P, e)
         return P:componer(arriba, abajo)
     end
 
-    local n_pag = por_pagina()
+    -- Cuántas filas caben entre la cabecera y la parte de abajo (indicador + barra),
+    -- midiendo una fila de muestra con título de dos líneas.
+    local alto_util = P.H - P.PAD_T - P.PAD_B
+    local usado = 0
+    for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
+    for _, w in ipairs({ P:indicador("Página 99 de 99 · desliza para pasar"), U.hueco_v(18), P:nav("diario") }) do
+        usado = usado + w:getSize().h
+    end
+    local muestra = fila(P, { fuente = "Muestra", fecha = os.time(), publicada = true,
+        titulo = string.rep("Titular de muestra bastante largo ", 8) }, false)
+    local alto_fila = math.max(1, muestra:getSize().h)
+    if muestra.free then muestra:free() end
+    P._rss_por_pagina = math.max(1, math.floor((alto_util - usado) / alto_fila))
+    local n_pag = P._rss_por_pagina
     local total = math.max(1, math.ceil(#noticias / n_pag))
     if e.pagina > total then e.pagina = total end
     local desde = (e.pagina - 1) * n_pag + 1

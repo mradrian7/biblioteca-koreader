@@ -208,10 +208,10 @@ end
 -- arriba). Cuanto más tiempo de lectura ese día, más oscuro el cuadrito.
 
 local NIVELES = { -- { desde segundos, color }
-    { 60 * 60, U.NEGRO },
-    { 30 * 60, U.GRIS_MEDIO },
-    { 15 * 60, Blitbuffer.Color8(0x99) },
-    { 1, U.GRIS_PISTA },
+    { 90 * 60, U.NEGRO },                    -- 90 min o más
+    { 60 * 60, U.GRIS_MEDIO },               -- 60 a 90 min: gris oscuro
+    { 30 * 60, Blitbuffer.Color8(0x99) },    -- 30 a 60 min: gris medio
+    { 1, U.GRIS_PISTA },                     -- menos de 30 min: gris claro
 }
 
 local function cuadrito(lado, segundos, es_hoy)

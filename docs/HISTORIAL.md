@@ -3,6 +3,9 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- RSS: al leer una noticia hay un botón «‹ RSS» arriba a la izquierda que la cierra y vuelve a la lista, en la misma categoría y página; cerrar la noticia de la forma normal también vuelve ahí. El botón se dibuja dentro de la vista del lector (`bib_volver.lua`) con su propia zona de toque, para no bloquear el resto de la página, y solo aparece en archivos de la carpeta de News downloader. A pedido de Mariano.
+- RSS: corregido que la barra inferior y el indicador de página se salían por abajo con titulares de dos líneas (foto de Mariano). Ahora se calcula cuántas noticias caben midiendo una fila de dos líneas, en lugar de fijar 5.
+- Inicio, racha: nuevos tonos a pedido de Mariano: nada = vacío con borde gris, menos de 30 min = gris claro, 30–60 = gris medio, 60–90 = gris oscuro, 90 o más = negro.
 - RSS: cada noticia muestra el día y la hora de publicación («Hoy, 14:05», «Ayer, 19:59», «28 nov, 19:59»), a pedido de Mariano. Sale del nombre del archivo, donde News downloader pone la fecha que trae el feed. Si un archivo no la tiene, se muestra «Descargada hace…».
 - RSS con categorías, a pedido de Mariano. Arriba hay botones para filtrar (Todas y una por categoría; si no caben, pasan a una segunda línea), y la elegida va en negro. Cada noticia muestra el nombre del medio en lugar del título del canal. Los datos salen de los campos `categoria`, `fuente` y `carpeta` de `feed_config.lua`. Con categorías se ven 5 noticias por página. Probado en el simulador (0 errores, 4 casos nuevos) y en una vista previa dibujada.
 - La sección «Diario» de la barra inferior pasa a llamarse «Prensa», a pedido de Mariano.

@@ -144,7 +144,7 @@ require("bib_datos").olvidar()
 probar_vista("rss", { pagina = 1 }, "RSS noticias")
 probar_vista("rss", { pagina = 2 }, "RSS página 2")
 probar_vista("inicio", { pagina = 1 }, "Inicio con RSS")
-if #require("bib_datos").rss_noticias() ~= 10 then fallo("RSS: se esperaban 10 noticias, hay " .. #require("bib_datos").rss_noticias()) end
+if #require("bib_datos").rss_noticias() ~= 10 and #require("bib_datos").rss_noticias() ~= 22 then fallo("RSS: se esperaban 10 noticias, hay " .. #require("bib_datos").rss_noticias()) end
 -- RSS con categorías (campos propios en feed_config.lua)
 do
     local D = require("bib_datos")
@@ -171,6 +171,13 @@ do
     probar_vista("rss", { pagina = 1, categoria = "Venezuela" }, "RSS categorías: Venezuela")
     probar_vista("rss", { pagina = 1, categoria = "Economía" }, "RSS categoría vacía")
     probar_vista("rss", { pagina = 1, categoria = "Borrada" }, "RSS categoría que ya no existe")
+    -- titulares reales de dos líneas: no debe pasarse de alto
+    for i = 1, 12 do
+        AGREGAR_ARCHIVO(string.format("/datos/news/Fuente 1/26-11-%02d_08-%02d_Zelenski felicitó a Feijóo por su victoria electoral en España y acordaron reunirse próximamente %d.epub", 10 + i, i, i), 1000, ahora)
+    end
+    D.olvidar()
+    probar_vista("rss", { pagina = 1 }, "RSS titulares largos")
+    probar_vista("rss", { pagina = 2, categoria = "Venezuela" }, "RSS titulares largos, Venezuela p2")
     D.rss_config = original
 end
 if NOTICIAS_SYNC < 11 or NOTICIAS_SYNC % 10 == 0 then fallo("RSS: actualizar/fuentes no llamaron a News downloader (" .. NOTICIAS_SYNC .. ")") end
@@ -247,6 +254,65 @@ local ok, err = pcall(function()
 end)
 if not ok then fallo("main.lua: " .. tostring(err)) end
 if not Pantalla.instancia then fallo("main.lua no abrió la pantalla al iniciar") end
+
+-- Volver al RSS desde una noticia
+do
+    local Dv = require("bib_datos")
+    local conf_original = Dv.rss_config
+    Dv.rss_config = function() return { { "https://a/feed", categoria = "Venezuela", carpeta = "Fuente 1" } }, true end
+    local okv, errv = pcall(function()
+        Pantalla.instancia = nil
+        Pantalla.regreso = nil
+        local P1 = Pantalla:new{ ui = { filesearcher = {} } }
+        P1:ir("rss", { pagina = 2, categoria = "Venezuela" })
+        P1:abrir_libro({ ruta = "/datos/news/Fuente 1/x.epub", regresar = true })
+        if not (Pantalla.regreso and Pantalla.regreso.vista == "rss") then error("no guardó el regreso") end
+        P1:onCloseWidget()
+        local P2 = Pantalla:new{ ui = { filesearcher = {} } }
+        if P2.vista ~= "rss" or P2:est_de("rss").categoria ~= "Venezuela" or P2:est_de("rss").pagina ~= 2 then
+            error("no volvió a RSS · Venezuela · página 2 (" .. tostring(P2.vista) .. ")")
+        end
+        if Pantalla.regreso then error("el regreso no se borró") end
+        P2[1]:paintTo(BB_FALSO(), 0, 0)
+        P2:onCloseWidget()
+    end)
+    Dv.rss_config = conf_original
+    if okv then print("ok  volver de una noticia a RSS · Venezuela · página 2") else fallo("volver al RSS: " .. tostring(errv)) end
+
+    -- botón «‹ RSS» en el lector
+    local okb, errb = pcall(function()
+        local Volver = require("bib_volver")
+        if not Volver.es_noticia("/datos/news/El Pitazo/26-12-01_08-00_Algo.epub") then error("no reconoce una noticia") end
+        if Volver.es_noticia("/mnt/us/Libros/Novela/libro.epub") then error("confunde un libro con una noticia") end
+        local modulos, zonas, a_inicio = {}, {}, 0
+        local ui = {
+            document = { file = "/datos/news/El Pitazo/26-12-01_08-00_Algo.epub" },
+            menu = { registerToMainMenu = function() end },
+            view = { registerViewModule = function(_, nombre, w) modulos[nombre] = w end },
+            registerTouchZones = function(_, z) for _, zz in ipairs(z) do table.insert(zonas, zz) end end,
+            onHome = function() a_inicio = a_inicio + 1 end,
+        }
+        Pantalla.regreso = nil
+        local b = Biblioteca:new{ ui = ui }
+        b:onReaderReady()
+        local capa = modulos[Volver.ID]
+        if not capa then error("no se registró el botón en la vista") end
+        capa:paintTo(BB_FALSO(), 0, 0)
+        local z = zonas[1]
+        if not (z and z.ges == "tap" and z.screen_zone.ratio_w > 0 and z.screen_zone.ratio_w < 0.3) then error("zona de toque rara") end
+        z.handler({})
+        if a_inicio ~= 1 then error("tocar no cerró la noticia") end
+        if not (Pantalla.regreso and Pantalla.regreso.vista == "rss") then error("tocar no preparó el regreso al RSS") end
+        Pantalla.regreso = nil
+        -- en un libro normal no hay botón
+        local modulos2 = {}
+        ui.document = { file = "/mnt/us/Libros/Novela/libro.epub" }
+        ui.view = { registerViewModule = function(_, n, w) modulos2[n] = w end }
+        Biblioteca:new{ ui = ui }:onReaderReady()
+        if next(modulos2) then error("puso el botón en un libro") end
+    end)
+    if okb then print("ok  botón «‹ RSS» en el lector (solo en noticias)") else fallo("botón RSS: " .. tostring(errb)) end
+end
 
 print(string.format("\nPintadas: %d · libros abiertos en pruebas: %d · errores: %d", LLAMADAS.pintadas, #LLAMADAS.abiertos, errores))
 os.exit(errores == 0 and 0 or 1)

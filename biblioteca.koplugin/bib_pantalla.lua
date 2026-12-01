@@ -49,6 +49,14 @@ function Pantalla:init()
     self.est = {}          -- estado de cada vista: est.libros.pagina, etc.
     self.pila = {}         -- vistas anteriores para «volver»
     self._pedidas = {}     -- portadas ya pedidas al caché
+    -- Al volver de una noticia, se abre en la misma vista (RSS, categoría y página).
+    if Pantalla.regreso then
+        local r = Pantalla.regreso
+        Pantalla.regreso = nil
+        self.vista = r.vista or self.vista
+        self.est[self.vista] = r.estado or {}
+        self.pila = r.pila or {}
+    end
     self.ges_events = {
         DeslizarBib = { GestureRange:new{ ges = "swipe", range = function() return self.dimen end } },
     }
@@ -239,6 +247,11 @@ end
 
 function Pantalla:abrir_libro(libro)
     if not libro then return end
+    if libro.regresar then
+        local pila = {}
+        for i, v in ipairs(self.pila) do pila[i] = v end
+        Pantalla.regreso = { vista = self.vista, estado = self:est_de(self.vista), pila = pila }
+    end
     local ReaderUI = require("apps/reader/readerui")
     -- KOReader avisa con «ShowingReader» y esta pantalla se cierra sola.
     ReaderUI:showReader(libro.ruta)

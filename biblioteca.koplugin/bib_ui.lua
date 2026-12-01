@@ -518,7 +518,7 @@ end
 U.SECCIONES = {
     { id = "inicio", texto = "Inicio" },
     { id = "libros", texto = "Libros" },
-    { id = "diario", texto = "Diario" },
+    { id = "diario", texto = "Prensa" },
     { id = "notas", texto = "Notas" },
 }
 

@@ -38,7 +38,7 @@ local function fila_subrayado(P, l, s, ultima)
     }, "top")
     return U.caja({
         ancho = P.CW, relleno = { 22, 0, 22, 0 },
-        lados = (not ultima) and { abajo = true } or nil, borde = U.px(3),
+        lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(3) or 0,
     }, contenido)
 end
 

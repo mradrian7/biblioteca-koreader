@@ -61,7 +61,11 @@ end
 
 -- Recorrido ----------------------------------------------------------------------------------
 local Pantalla = require("bib_pantalla")
-local ui = { filesearcher = { onShowFileSearch = function() end } }
+_G.NOTICIAS_SYNC = 0
+local ui = { filesearcher = { onShowFileSearch = function() end },
+    news_downloader = { lazyInitialization = function() end,
+        loadConfigAndProcessFeeds = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 1 end,
+        viewFeedList = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 10 end } }
 local P = Pantalla:new{ ui = ui }
 
 local function recorrer(w, f, prof)
@@ -124,8 +128,21 @@ local casos = {
     { "sorpresa", { filtros = { corto = true, ficcion = true, sin_empezar = true }, ruta = false, sin_resultado = false }, "Sorpréndeme filtros" },
     { "diario", { pagina = 1 }, "Diario portada" },
     { "diario", { pagina = 3 }, "Diario página 3" },
+    { "rss", { pagina = 1 }, "RSS vacío" },
 }
 for _, c in ipairs(casos) do probar_vista(c[1], c[2], c[3]) end
+
+-- RSS con noticias descargadas
+for i = 1, 9 do
+    AGREGAR_ARCHIVO(string.format("/datos/news/Fuente %d/26-11-%02d_06-%02d_Titular de la noticia número %d con texto largo.epub", i % 3, 20 + i, i, i), 1000, ahora - i * 3600)
+end
+AGREGAR_ARCHIVO("/datos/news/Otra/sin fecha.epub", 1000, ahora)
+require("bib_datos").olvidar()
+probar_vista("rss", { pagina = 1 }, "RSS noticias")
+probar_vista("rss", { pagina = 2 }, "RSS página 2")
+probar_vista("inicio", { pagina = 1 }, "Inicio con RSS")
+if #require("bib_datos").rss_noticias() ~= 10 then fallo("RSS: se esperaban 10 noticias, hay " .. #require("bib_datos").rss_noticias()) end
+if NOTICIAS_SYNC < 11 or NOTICIAS_SYNC % 10 == 0 then fallo("RSS: actualizar/fuentes no llamaron a News downloader (" .. NOTICIAS_SYNC .. ")") end
 
 -- menú de pulsación larga sobre un libro
 local D = require("bib_datos")

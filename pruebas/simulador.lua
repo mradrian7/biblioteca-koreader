@@ -298,6 +298,7 @@ P["apps/filemanager/filemanager"] = function()
     function FM:showDeleteFileDialog(_, cb) table.insert(PULSADOS, "borrar-dialogo"); cb() end
     return FM
 end
+P["ui/trapper"] = function() return { wrap = function(_, f) f() end } end
 P["dispatcher"] = function() return { registerAction = function() end } end
 P["socket.http"] = function() return { request = function() return nil end } end
 P["ltn12"] = function() return { sink = { table = function() end }, source = { string = function() end } } end

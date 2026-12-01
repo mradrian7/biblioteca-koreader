@@ -68,7 +68,7 @@ local function fila_libro(P, l, alto, ultima)
     local contenido = U.fila({ portada, U.hueco_h(26), info }, "center")
     local caja = U.caja({
         ancho = P.CW, alto = alto, valinear = "center",
-        lados = (not ultima) and { abajo = true } or nil, borde = U.px(2),
+        lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(2) or 0,
     }, contenido)
     return U.tocable(caja, function() P:ver_libro(l) end, function() P:menu_libro(l) end)
 end

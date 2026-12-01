@@ -4,12 +4,13 @@ Plugin de KOReader con una pantalla de inicio propia, diseñada a tamaño real p
 
 ## Qué hace
 - **Inicio**, en 2 páginas que se pasan deslizando:
-  - Página 1: saludo con tu nombre, seguir leyendo, Sorpréndeme, frase del día (toca para ver otra) y titular del periódico.
+  - Página 1: saludo con tu nombre, seguir leyendo, Sorpréndeme, frase del día (toca para ver otra) y dos tarjetas de noticias: El Periódico y RSS.
   - Página 2: racha en cuadritos tipo GitHub (más oscuro = más tiempo leído), tiempo de la semana y recién agregados.
 - **Libros**: lista de 6 por página o mosaico de 3×2, con filtro por estado y género y 4 órdenes. Mantener pulsado un libro abre el menú de KOReader: estado, Reset, Collections, Delete, Remove from history, Show folder, información, portada, descripción y botones de otros plugins.
 - **Ficha del libro**: progreso, Continuar y sus subrayados.
 - **Sorpréndeme**: un libro al azar con filtros (sin empezar, ficción, corto, género) y el motivo de la elección.
-- **Diario**: lee `/mnt/us/periodico/edicion.json`; el formato está en `periodico-ejemplo.json`.
+- **Diario**: lee `/mnt/us/periodico/edicion.json`; el formato está en `periodico-ejemplo.json`. Tiene un botón «RSS ›».
+- **RSS**: noticias descargadas por el plugin **News downloader** de KOReader, que viene incluido, en orden de fecha. «Fuentes» abre la lista de feeds de KOReader para añadir o quitar RSS; «Actualizar» descarga lo nuevo (necesita wifi). Cada noticia es un EPUB que se lee sin conexión.
 - **Notas**: libros con subrayados y envío a Notion (una página por libro).
 
 ## Configuración en el Kindle

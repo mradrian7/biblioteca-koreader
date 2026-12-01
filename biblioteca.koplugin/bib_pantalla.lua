@@ -26,6 +26,7 @@ local VISTAS = {
     notas = require("bib_v_libro").notas,
     sorpresa = require("bib_v_sorpresa"),
     diario = require("bib_v_diario"),
+    rss = require("bib_v_rss"),
 }
 
 local Pantalla = InputContainer:extend{

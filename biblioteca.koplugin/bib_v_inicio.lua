@@ -147,27 +147,38 @@ local function modulo_frase(P, e, ancho, alto)
     end)
 end
 
-local function modulo_periodico(P)
+--- Tarjeta de noticias: nombre, dato de estado y flecha; toda la tarjeta es tocable.
+local function tarjeta_noticias(P, ancho, nombre, dato, accion)
     local rel = U.px(24)
-    local iw = P.CW - 2 * rel - 2 * U.px(3)
-    local ed = D.periodico()
-    local cab_izq = U.fila({
-        U.linea("El Periódico", "serif_neg", 36), U.hueco_h(16),
-        U.linea(ed and ((ed.hora or "") .. " · " .. #ed.notas .. " notas") or "sin edición", "sans", 26,
-            { color = U.GRIS_TEXTO }),
-    }, "bottom")
-    local titular
-    if ed then
-        titular = U.parrafo(ed.notas[1].titular or "", "serif_neg", 32, iw - U.px(56), { lineas_max = 2, interlineado = 0.1 })
-    else
-        titular = U.parrafo("Copia la edición del día para leerla aquí.", "sans", 28, iw - U.px(56),
-            { color = U.GRIS_TEXTO })
-    end
-    local cuerpo = U.columna({
-        cab_izq, U.hueco_v(8), P:linea_doble(iw), U.hueco_v(10),
-        U.extremos(titular, U.icono("derecha", 40), iw),
+    local iw = ancho - 2 * rel - 2 * U.px(3)
+    local flecha = U.icono("derecha", 36)
+    local tw = iw - flecha:getSize().w - U.px(12)
+    local textos = U.columna({
+        U.linea(nombre, "serif_neg", 36, { ancho_max = tw }),
+        U.hueco_v(6),
+        U.linea(dato, "sans", 26, { color = U.GRIS_TEXTO, ancho_max = tw }),
     })
-    return U.tocable(P:modulo(P.CW, nil, cuerpo, { relleno = 24 }), function() P:ir("diario") end)
+    return U.tocable(P:modulo(ancho, U.px(150), U.extremos(textos, flecha, iw),
+        { relleno = 24, valinear = "center" }), accion)
+end
+
+local function modulo_periodico(P)
+    local mitad = math.floor((P.CW - U.px(24)) / 2)
+    local ed = D.periodico()
+    local dato_ed = ed and ((ed.hora and (ed.hora .. " · ") or "") .. #ed.notas .. " notas") or "sin edición"
+    local noticias = D.rss_noticias()
+    local dato_rss
+    if #noticias > 0 then
+        dato_rss = #noticias .. (#noticias == 1 and " noticia" or " noticias") .. " · " .. D.hace(noticias[1].fecha)
+    else
+        local f = D.rss_fuentes()
+        dato_rss = (f and f > 0) and (f .. (f == 1 and " fuente" or " fuentes") .. " · sin descargar") or "añade fuentes"
+    end
+    return U.fila({
+        tarjeta_noticias(P, mitad, "El Periódico", dato_ed, function() P:ir("diario") end),
+        U.hueco_h(24),
+        tarjeta_noticias(P, P.CW - mitad - U.px(24), "RSS", dato_rss, function() P:ir("rss", { pagina = 1 }) end),
+    }, "top")
 end
 
 local function pagina1(P, e)

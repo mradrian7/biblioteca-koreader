@@ -476,6 +476,68 @@ function D.subrayado_del_dia()
     return todos[(dia % #todos) + 1]
 end
 
+-- RSS (plugin «News downloader» de KOReader) ------------------------------------------
+
+--- Carpeta donde News downloader guarda las noticias (con / al final).
+function D.rss_carpeta()
+    local ok, LuaSettings = pcall(require, "luasettings")
+    if ok then
+        local ok2, ajustes = pcall(LuaSettings.open, LuaSettings, DataStorage:getSettingsDir() .. "/news_settings.lua")
+        if ok2 and ajustes and ajustes.readSetting then
+            local propia = ajustes:readSetting("custom_dl_dir")
+            if propia and propia ~= "" then
+                return propia:sub(-1) == "/" and propia or (propia .. "/")
+            end
+        end
+    end
+    local base = DataStorage.getFullDataDir and DataStorage:getFullDataDir() or DataStorage:getDataDir()
+    return base .. "/news/"
+end
+
+--- Cantidad de fuentes configuradas en feed_config.lua (nil si no hay archivo).
+function D.rss_fuentes()
+    local ruta = D.rss_carpeta() .. "feed_config.lua"
+    if lfs.attributes(ruta, "mode") ~= "file" then return nil end
+    local ok, conf = pcall(dofile, ruta)
+    if ok and type(conf) == "table" then return #conf end
+    return nil
+end
+
+--- Noticias descargadas, la más nueva primero:
+--- { ruta, titulo, fuente, fecha (os.time) }
+function D.rss_noticias()
+    local res = {}
+    local raiz = D.rss_carpeta():gsub("/+$", "")
+    if lfs.attributes(raiz, "mode") ~= "directory" then return res end
+    local function recorrer(dir, fuente, prof)
+        if prof > 3 then return end
+        for nombre in lfs.dir(dir) do
+            if nombre ~= "." and nombre ~= ".." and not nombre:match("^%.") and not nombre:match("%.sdr$") then
+                local ruta = dir .. "/" .. nombre
+                local modo = lfs.attributes(ruta, "mode")
+                if modo == "directory" then
+                    recorrer(ruta, fuente or nombre, prof + 1)
+                elseif modo == "file" and nombre:lower():match("%.epub$") then
+                    local base = nombre:gsub("%.[Ee][Pp][Uu][Bb]$", "")
+                    local aa, mm, dd, hh, mi, resto = base:match("^(%d%d)%-(%d%d)%-(%d%d)_(%d%d)%-(%d%d)_(.*)$")
+                    local fecha
+                    if aa then
+                        fecha = os.time({ year = 2000 + tonumber(aa), month = tonumber(mm), day = tonumber(dd),
+                            hour = tonumber(hh), min = tonumber(mi) })
+                        base = resto
+                    else
+                        fecha = lfs.attributes(ruta, "modification") or 0
+                    end
+                    table.insert(res, { ruta = ruta, titulo = base:gsub("_", " "), fuente = fuente or "RSS", fecha = fecha })
+                end
+            end
+        end
+    end
+    pcall(recorrer, raiz, nil, 0)
+    table.sort(res, function(a, b) return a.fecha > b.fecha end)
+    return res
+end
+
 -- Periódico ------------------------------------------------------------------------
 
 function D.ruta_periodico()

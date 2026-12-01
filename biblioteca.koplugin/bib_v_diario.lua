@@ -70,7 +70,7 @@ local function nota_secundaria(P, nota, ultima)
     end
     local contenido = U.extremos(U.columna(col), U.icono("derecha", 36), P.CW)
     local caja = U.caja({ ancho = P.CW, relleno = { 24, 0, 24, 0 },
-        lados = (not ultima) and { abajo = true } or nil, borde = U.px(3) }, contenido)
+        lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(3) or 0 }, contenido)
     return U.tocable(caja, function() leer(nota) end)
 end
 
@@ -79,7 +79,11 @@ function V.construir(P, e)
     local ed, motivo = D.periodico()
     local cabecera = U.extremos(
         U.linea("El Periódico", "serif_neg", 76),
-        U.circulo("otro", function() P:reconstruir("full") end, { lado_icono = 36 }),
+        U.fila({
+            U.boton("RSS ›", function() P:ir("rss", { pagina = 1 }) end, { alto = 80, tam = 30 }),
+            U.hueco_h(14),
+            U.circulo("otro", function() P:reconstruir("full") end, { lado_icono = 36 }),
+        }),
         P.CW)
     local arriba = { cabecera, U.hueco_v(10), P:linea_doble(P.CW) }
     local abajo = {}

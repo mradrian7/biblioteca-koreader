@@ -125,10 +125,11 @@ function Libros.construir(P, e)
         end
         P:elegir("Ordenar por", opciones)
     end, { icono = "abajo", lado_icono = 26, tam = 30, relleno_h = 26 })
-    local fijo = orden:getSize().w + circ_modo:getSize().w + circ_buscar:getSize().w + 3 * U.px(14)
+    local circ_salir = P:boton_menu()
+    local fijo = orden:getSize().w + circ_modo:getSize().w + circ_buscar:getSize().w + circ_salir:getSize().w + 4 * U.px(14)
     local filtro = U.boton(nombre_filtro, function() P:ir("filtro") end,
         { negro = true, ancho = P.CW - fijo, tam = 30 })
-    local barra = U.fila({ filtro, U.hueco_h(14), orden, U.hueco_h(14), circ_modo, U.hueco_h(14), circ_buscar })
+    local barra = U.fila({ filtro, U.hueco_h(14), orden, U.hueco_h(14), circ_modo, U.hueco_h(14), circ_buscar, U.hueco_h(14), circ_salir })
 
     local desde = (e.pagina - 1) * POR_PAGINA + 1
     local cuerpo

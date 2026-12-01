@@ -65,7 +65,10 @@ _G.NOTICIAS_SYNC = 0
 local ui = { filesearcher = { onShowFileSearch = function() end },
     news_downloader = { lazyInitialization = function() end,
         loadConfigAndProcessFeeds = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 1 end,
-        viewFeedList = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 10 end } }
+        viewFeedList = function() NOTICIAS_SYNC = NOTICIAS_SYNC + 10 end },
+    history = { onShowHist = function() table.insert(PULSADOS, "historial") end },
+    menu = { onShowMenu = function() table.insert(PULSADOS, "menu koreader") end,
+        exitOrRestart = function() table.insert(PULSADOS, "cerrar koreader") end } }
 local P = Pantalla:new{ ui = ui }
 
 local function recorrer(w, f, prof)
@@ -143,6 +146,18 @@ probar_vista("rss", { pagina = 2 }, "RSS página 2")
 probar_vista("inicio", { pagina = 1 }, "Inicio con RSS")
 if #require("bib_datos").rss_noticias() ~= 10 then fallo("RSS: se esperaban 10 noticias, hay " .. #require("bib_datos").rss_noticias()) end
 if NOTICIAS_SYNC < 11 or NOTICIAS_SYNC % 10 == 0 then fallo("RSS: actualizar/fuentes no llamaron a News downloader (" .. NOTICIAS_SYNC .. ")") end
+
+-- botón ☰
+LLAMADAS.ultimo = nil
+local okmenu, errmenu = pcall(P.mostrar_menu, P)
+if not okmenu then fallo("menú ☰: " .. tostring(errmenu)) end
+local dmenu = LLAMADAS.ultimo
+if not (dmenu and dmenu.buttons and #dmenu.buttons == 4) then fallo("menú ☰: se esperaban 4 opciones")
+else
+    local antes = #PULSADOS
+    for _, f in ipairs(dmenu.buttons) do f[1].callback() end
+    print("ok  menú ☰: " .. dmenu.buttons[1][1].text .. ", " .. dmenu.buttons[2][1].text .. ", " .. dmenu.buttons[3][1].text .. ", " .. dmenu.buttons[4][1].text .. " (" .. (#PULSADOS - antes) .. " acciones)")
+end
 
 -- menú de pulsación larga sobre un libro
 local D = require("bib_datos")

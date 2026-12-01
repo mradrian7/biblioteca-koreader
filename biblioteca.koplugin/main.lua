@@ -4,7 +4,7 @@ Biblioteca: pantalla de inicio propia para KOReader en el Kindle 11.
 - Se abre al iniciar KOReader y al cerrar un libro (se puede desactivar).
 - También desde el menú: Herramientas → Biblioteca, o con un gesto
   (acción «Biblioteca: abrir»).
-- Para salir al explorador de archivos: desliza hacia abajo desde arriba.
+- Para salir al explorador de archivos: botón ☰ arriba a la derecha → «Explorador de archivos».
 ]]
 
 local Dispatcher = require("dispatcher")

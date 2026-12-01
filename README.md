@@ -23,7 +23,7 @@ Todo está en Herramientas → Biblioteca:
 
 Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`.
 
-Para salir al explorador de archivos, desliza hacia abajo desde arriba.
+Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Diario y Notas). Abre un menú con Explorador de archivos, Historial, Menú de KOReader y Cerrar KOReader.
 
 ## Instalar o actualizar
 Con KOReader cerrado y el Kindle montado:

@@ -394,6 +394,12 @@ function Icono:paintTo(bb, x, y)
         for _, pos in ipairs({ { 0.3, 0.3 }, { 0.7, 0.3 }, { 0.5, 0.5 }, { 0.3, 0.7 }, { 0.7, 0.7 } }) do
             bb:paintRoundedRect(x + math.floor(l * pos[1]) - math.floor(p / 2), y + math.floor(l * pos[2]) - math.floor(p / 2), p, p, c, math.floor(p / 2))
         end
+    elseif self.tipo == "menu" then
+        -- Tres barras, como el botón de menú de KOReader.
+        for i = 0, 2 do
+            local fy = y + math.floor(l * (0.2 + i * 0.28))
+            bb:paintRect(x, fy, l, g, c)
+        end
     elseif self.tipo == "lista" then
         for i = 0, 2 do
             local fy = y + math.floor(l * (0.22 + i * 0.28))

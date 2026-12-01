@@ -1,7 +1,7 @@
 --[[
 Pantalla completa de la Biblioteca. Guarda en qué vista estás, arma la vista,
-maneja los gestos (deslizar para pasar página, deslizar hacia abajo desde
-arriba para salir al explorador de archivos) y las acciones comunes.
+maneja los gestos (deslizar a los lados para pasar página) y las acciones
+comunes. Para salir al explorador de archivos está el botón ☰ de arriba a la derecha.
 ]]
 
 local ButtonDialog = require("ui/widget/buttondialog")
@@ -185,9 +185,7 @@ end
 function Pantalla:onDeslizarBib(_, ges)
     if not ges then return end
     local dir = ges.direction
-    if dir == "south" and ges.pos and ges.pos.y < self.H * 0.2 then
-        self:salir()
-    elseif dir == "west" then
+    if dir == "west" then
         self:pagina(1)
     elseif dir == "east" then
         self:pagina(-1)
@@ -204,6 +202,39 @@ end
 
 function Pantalla:salir()
     UIManager:close(self, "flashui")
+end
+
+--- Botón ☰ (como el de KOReader): abre un menú para salir al explorador de
+--- archivos, ver el historial, abrir el menú de KOReader o cerrar KOReader.
+function Pantalla:boton_menu()
+    return U.circulo("menu", function() self:mostrar_menu() end, { lado_icono = 32 })
+end
+
+function Pantalla:mostrar_menu()
+    local ui = self.ui
+    local function llamar(f, ...)
+        local ok, err = pcall(f, ...)
+        if not ok then
+            logger.warn("Biblioteca: acción del menú falló", err)
+            self:mensaje("No se pudo hacer en esta versión de KOReader.")
+        end
+    end
+    local opciones = {
+        { texto = "Explorador de archivos", accion = function() self:salir() end },
+    }
+    if ui and ui.history and ui.history.onShowHist then
+        table.insert(opciones, { texto = "Historial", accion = function() llamar(ui.history.onShowHist, ui.history) end })
+    end
+    if ui and ui.menu and ui.menu.onShowMenu then
+        table.insert(opciones, { texto = "Menú de KOReader", accion = function() llamar(ui.menu.onShowMenu, ui.menu) end })
+    end
+    if ui and ui.menu and ui.menu.exitOrRestart then
+        table.insert(opciones, { texto = "Cerrar KOReader", accion = function()
+            self:salir()
+            llamar(ui.menu.exitOrRestart, ui.menu)
+        end })
+    end
+    self:elegir("Biblioteca", opciones)
 end
 
 function Pantalla:abrir_libro(libro)
@@ -408,7 +439,9 @@ end
 
 --- Título grande a la izquierda, subtítulo debajo y un widget a la derecha.
 function Pantalla:cabecera(titulo, subtitulo, derecha)
-    local der = derecha or U.circulo("buscar", function() self:buscar() end)
+    local der = derecha or U.fila({
+        U.circulo("buscar", function() self:buscar() end), U.hueco_h(14), self:boton_menu(),
+    })
     local ancho_txt = self.CW - der:getSize().w - U.px(20)
     local izq = { U.linea(titulo, "serif_neg", 56, { ancho_max = ancho_txt }) }
     if subtitulo then

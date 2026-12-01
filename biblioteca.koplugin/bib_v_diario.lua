@@ -83,6 +83,8 @@ function V.construir(P, e)
             U.boton("RSS ›", function() P:ir("rss", { pagina = 1 }) end, { alto = 80, tam = 30 }),
             U.hueco_h(14),
             U.circulo("otro", function() P:reconstruir("full") end, { lado_icono = 36 }),
+            U.hueco_h(14),
+            P:boton_menu(),
         }),
         P.CW)
     local arriba = { cabecera, U.hueco_v(10), P:linea_doble(P.CW) }

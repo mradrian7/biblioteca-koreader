@@ -2,7 +2,8 @@
 Frases del día. Lista corta de citas con su autor y obra.
 Se pueden añadir frases propias en /mnt/us/frases.txt, una por línea:
     La frase — Autor
-Las líneas que empiezan con # se ignoran.
+Las líneas que empiezan con # se ignoran. Con 10 frases propias o más,
+la lista de abajo deja de usarse.
 ]]
 
 local F = {}
@@ -38,6 +39,7 @@ F.LISTA = {
 }
 
 F.ARCHIVO = "/mnt/us/frases.txt"
+F.MINIMO_PROPIAS = 10
 
 --- Frases propias del archivo del Kindle, si existe.
 local function propias()
@@ -64,9 +66,13 @@ end
 
 --- Frase del día: { texto, autor }. `salto` avanza a la siguiente (al tocar).
 function F.del_dia(salto)
+    -- Con 10 frases propias o más, se usan solo esas; si no, se suman a la lista.
     local todas = {}
-    for _, p in ipairs(propias()) do table.insert(todas, p) end
-    for _, p in ipairs(F.LISTA) do table.insert(todas, p) end
+    local mias = propias()
+    for _, p in ipairs(mias) do table.insert(todas, p) end
+    if #mias < F.MINIMO_PROPIAS then
+        for _, p in ipairs(F.LISTA) do table.insert(todas, p) end
+    end
     local dia = tonumber(os.date("%j")) + 366 * tonumber(os.date("%Y"))
     local i = ((dia + (salto or 0)) % #todas) + 1
     return { texto = todas[i][1], autor = todas[i][2] }

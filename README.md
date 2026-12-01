@@ -21,7 +21,7 @@ Todo está en Herramientas → Biblioteca:
 - archivo del periódico;
 - conexión con Notion.
 
-Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`.
+Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`. Con 10 frases o más, la Biblioteca usa solo ese archivo.
 
 Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Prensa y Notas). Abre un menú con Explorador de archivos, Historial, Menú de KOReader y Cerrar KOReader.
 

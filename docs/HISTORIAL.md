@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- Frase del día: si `/mnt/us/frases.txt` tiene 10 frases o más, se usan solo esas y no la lista genérica del plugin (a pedido de Mariano, que la encontraba genérica). Letra un poco más pequeña para frases de más de 120 caracteres, para que no se corten.
 - Las noticias del RSS ya no salen en «Seguir leyendo» del inicio, a pedido de Mariano. El historial de la Biblioteca ignora todo lo que está en la carpeta de News downloader (`D.es_noticia`), así que tampoco cuentan en Sorpréndeme ni en Notas. El historial de KOReader no se toca.
 - RSS: caben 4 noticias en vez de 3 (foto de Mariano). El número de página pasa a la línea de datos («… · página 1 de 53») en lugar de un indicador abajo, y las filas son un poco más compactas. El cálculo sigue midiendo, así que no se sale por abajo.
 - El botón ☰ está ahora arriba a la derecha en todas las pantallas: se añadió en RSS, ficha del libro, Sorpréndeme y Filtrar libros (nueva pieza `Pantalla:barra_volver`). A pedido de Mariano.

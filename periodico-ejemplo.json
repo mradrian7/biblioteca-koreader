@@ -1,0 +1,21 @@
+{
+  "fecha": "2026-11-30",
+  "hora": "6:00",
+  "notas": [
+    {
+      "seccion": "[Sección]",
+      "fuente": "[Fuente]",
+      "titular": "[Titular principal del día]",
+      "bajada": "[Bajada de una o dos líneas]",
+      "cuerpo": "[Texto completo de la nota. Párrafos separados por una línea en blanco.]",
+      "minutos": 6,
+      "url": "https://ejemplo.com/nota"
+    },
+    {
+      "seccion": "[Sección]",
+      "fuente": "[Fuente]",
+      "titular": "[Titular de la segunda nota]",
+      "cuerpo": "[Texto de la nota]"
+    }
+  ]
+}

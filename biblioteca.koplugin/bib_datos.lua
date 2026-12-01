@@ -1,0 +1,657 @@
+--[[
+Datos del plugin Biblioteca: libros de la carpeta, progreso, historial,
+estadísticas de lectura, subrayados y la edición del periódico.
+Todo se lee del propio Kindle; no hay servidor.
+]]
+
+local DataStorage = require("datastorage")
+local DocSettings = require("docsettings")
+local DocumentRegistry = require("document/documentregistry")
+local ReadHistory = require("readhistory")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+local util = require("util")
+
+local D = {}
+
+D.GENEROS_FICCION = {
+    ["Novela y cuento"] = true,
+    ["Ciencia ficción"] = true,
+    ["Juvenil"] = true,
+}
+
+local SIN_GENERO = "Sin género"
+
+-- Carpeta de libros ----------------------------------------------------------
+
+function D.raiz()
+    local guardada = G_reader_settings:readSetting("biblioteca_raiz")
+    if guardada and lfs.attributes(guardada, "mode") == "directory" then return guardada end
+    if lfs.attributes("/mnt/us/Libros", "mode") == "directory" then return "/mnt/us/Libros" end
+    return G_reader_settings:readSetting("home_dir") or require("apps/filemanager/filemanagerutil").getDefaultDir()
+end
+
+local function autor_y_titulo(nombre)
+    local base = nombre:gsub("%.[^.]+$", "")
+    local autor, titulo = base:match("^(.-) %- (.+)$")
+    if autor and titulo then return autor, titulo end
+    return nil, base
+end
+
+local cache = { libros = nil, raiz = nil, por_ruta = {} }
+
+--- Recorre la carpeta de libros. Devuelve la lista (cacheada hasta D.olvidar()).
+function D.libros()
+    local raiz = D.raiz()
+    if cache.libros and cache.raiz == raiz then return cache.libros end
+    local lista, por_ruta = {}, {}
+    local function recorrer(dir, rel)
+        local ok, iter, obj = pcall(lfs.dir, dir)
+        if not ok then return end
+        for nombre in iter, obj do
+            if nombre:sub(1, 1) ~= "." then
+                local ruta = dir .. "/" .. nombre
+                local modo = lfs.attributes(ruta, "mode")
+                if modo == "directory" then
+                    if not nombre:match("%.sdr$") then
+                        recorrer(ruta, rel and (rel .. "/" .. nombre) or nombre)
+                    end
+                elseif modo == "file" and DocumentRegistry:hasProvider(ruta) then
+                    local autor, titulo = autor_y_titulo(nombre)
+                    local genero = rel and rel:match("^([^/]+)") or SIN_GENERO
+                    local libro = {
+                        ruta = ruta,
+                        nombre = nombre,
+                        titulo = titulo,
+                        autor = autor,
+                        genero = genero,
+                        mtime = lfs.attributes(ruta, "modification") or 0,
+                        tam = lfs.attributes(ruta, "size") or 0,
+                        ext = (nombre:match("%.([^.]+)$") or ""):lower(),
+                    }
+                    table.insert(lista, libro)
+                    por_ruta[ruta] = libro
+                end
+            end
+        end
+    end
+    recorrer(raiz, nil)
+    cache.libros, cache.raiz, cache.por_ruta = lista, raiz, por_ruta
+    return lista
+end
+
+--- Olvida lo cacheado (al abrir la pantalla o volver de un libro).
+function D.olvidar()
+    cache.libros = nil
+    cache.por_ruta = {}
+end
+
+--- Libro por ruta; sirve también para libros fuera de la carpeta (historial).
+function D.libro(ruta)
+    D.libros()
+    local l = cache.por_ruta[ruta]
+    if l then return l end
+    if lfs.attributes(ruta, "mode") ~= "file" then return nil end
+    local _, nombre = util.splitFilePathName(ruta)
+    local autor, titulo = autor_y_titulo(nombre)
+    l = {
+        ruta = ruta, nombre = nombre, titulo = titulo, autor = autor, genero = SIN_GENERO,
+        mtime = lfs.attributes(ruta, "modification") or 0, tam = lfs.attributes(ruta, "size") or 0,
+        ext = (nombre:match("%.([^.]+)$") or ""):lower(),
+    }
+    cache.por_ruta[ruta] = l
+    return l
+end
+
+-- Estado de lectura ------------------------------------------------------------
+
+local function limpiar_autores(a)
+    if type(a) ~= "string" then return nil end
+    a = a:gsub("\n", ", "):gsub("^%s+", ""):gsub("%s+$", "")
+    if a == "" then return nil end
+    return a
+end
+
+--- Completa el libro con progreso, estado, estrellas, páginas y sinopsis.
+function D.estado(libro)
+    if libro._estado then return libro end
+    libro._estado = true
+    libro.estado = "nuevo"
+    if DocSettings:hasSidecarFile(libro.ruta) then
+        local ok, ds = pcall(DocSettings.open, DocSettings, libro.ruta)
+        if ok and ds then
+            libro.abierto = true
+            libro.porcentaje = ds:readSetting("percent_finished") or 0
+            local resumen = ds:readSetting("summary") or {}
+            if resumen.status == "complete" then libro.estado = "terminado"
+            elseif resumen.status == "abandoned" then libro.estado = "abandonado"
+            else libro.estado = "leyendo" end
+            libro.estrellas = resumen.rating
+            libro.paginas = ds:readSetting("doc_pages")
+            libro.md5 = ds:readSetting("partial_md5_checksum")
+            local props = ds:readSetting("doc_props") or {}
+            libro.descripcion = props.description
+            if not libro.autor then libro.autor = limpiar_autores(props.authors) end
+            if (not libro.titulo or libro.titulo == "") and props.title then libro.titulo = props.title end
+            local anotaciones = ds:readSetting("annotations")
+            libro._anotaciones = type(anotaciones) == "table" and anotaciones or {}
+        end
+    end
+    return libro
+end
+
+-- Metadatos y portadas del caché de KOReader (plugin «coverbrowser») ---------
+
+local function gestor_portadas()
+    local ok, BIM = pcall(require, "bookinfomanager")
+    if ok and BIM then return BIM end
+end
+
+--- Añade portada_bb, sinopsis y páginas si KOReader ya las tiene en su caché.
+-- Devuelve false si el libro aún no está en el caché.
+function D.extra(libro, con_portada)
+    local BIM = gestor_portadas()
+    if not BIM then return true end
+    if libro._extra and (libro.portada_bb or not con_portada) then return true end
+    local ok, info = pcall(BIM.getBookInfo, BIM, libro.ruta, con_portada)
+    if not ok or not info then return false end
+    libro._extra = true
+    if info.description and not libro.descripcion then libro.descripcion = info.description end
+    if info.pages and not libro.paginas then libro.paginas = info.pages end
+    if not libro.autor then libro.autor = limpiar_autores(info.authors) end
+    if con_portada and info.cover_bb then libro.portada_bb = info.cover_bb end
+    return true
+end
+
+--- Pide a KOReader extraer portadas y metadatos en segundo plano.
+function D.extraer_portadas(libros, ancho, alto)
+    local BIM = gestor_portadas()
+    if not BIM or #libros == 0 then return false end
+    local trabajos = {}
+    for _, l in ipairs(libros) do
+        table.insert(trabajos, { filepath = l.ruta, cover_specs = { max_cover_w = ancho, max_cover_h = alto } })
+    end
+    local ok = pcall(BIM.extractInBackground, BIM, trabajos)
+    return ok
+end
+
+function D.extrayendo()
+    local BIM = gestor_portadas()
+    return BIM and BIM:isExtractingInBackground() or false
+end
+
+--- Sinopsis en texto plano de una línea.
+function D.sinopsis(libro)
+    local d = libro.descripcion
+    if type(d) ~= "string" or d == "" then return nil end
+    d = util.htmlToPlainTextIfHtml(d)
+    d = d:gsub("%s+", " "):gsub("^%s+", "")
+    if d == "" then return nil end
+    return d
+end
+
+-- Historial ---------------------------------------------------------------------
+
+--- Libros abiertos, del más reciente al más antiguo: { {libro=, cuando=} }
+function D.historial(n)
+    pcall(ReadHistory.reload, ReadHistory)
+    local res = {}
+    for _, item in ipairs(ReadHistory.hist or {}) do
+        if item.file and lfs.attributes(item.file, "mode") == "file" then
+            local l = D.libro(item.file)
+            if l then
+                l.ultima = item.time
+                table.insert(res, { libro = l, cuando = item.time })
+                if n and #res >= n then break end
+            end
+        end
+    end
+    return res
+end
+
+function D.leyendo_ahora()
+    for _, h in ipairs(D.historial(10)) do
+        D.estado(h.libro)
+        if h.libro.estado ~= "terminado" then return h.libro end
+    end
+end
+
+function D.recien_agregados(n)
+    local copia = {}
+    for _, l in ipairs(D.libros()) do table.insert(copia, l) end
+    table.sort(copia, function(a, b) return a.mtime > b.mtime end)
+    local res = {}
+    for i = 1, math.min(n, #copia) do res[i] = copia[i] end
+    return res
+end
+
+function D.generos()
+    local cuenta, orden = {}, {}
+    for _, l in ipairs(D.libros()) do
+        if not cuenta[l.genero] then
+            cuenta[l.genero] = 0
+            table.insert(orden, l.genero)
+        end
+        cuenta[l.genero] = cuenta[l.genero] + 1
+    end
+    local res = {}
+    for _, g in ipairs(orden) do table.insert(res, { nombre = g, cantidad = cuenta[g] }) end
+    table.sort(res, function(a, b)
+        if a.cantidad ~= b.cantidad then return a.cantidad > b.cantidad end
+        return a.nombre < b.nombre
+    end)
+    return res
+end
+
+function D.autores()
+    local vistos, n = {}, 0
+    for _, l in ipairs(D.libros()) do
+        local a = l.autor or ""
+        if a ~= "" and not vistos[a] then vistos[a] = true; n = n + 1 end
+    end
+    return n
+end
+
+-- Filtro y orden de la biblioteca ------------------------------------------------
+
+D.ORDENES = {
+    { id = "recientes", texto = "Recientes" },
+    { id = "agregados", texto = "Agregados" },
+    { id = "titulo", texto = "Título A–Z" },
+    { id = "autor", texto = "Autor A–Z" },
+}
+
+local function sin_acentos(s)
+    s = (s or ""):lower()
+    local mapa = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n" }
+    for k, v in pairs(mapa) do s = s:gsub(k, v) end
+    return s
+end
+
+--- filtro = { genero = nil|nombre, estado = "todos"|"nuevo"|"leyendo"|"terminado" }
+function D.filtrar(filtro, orden)
+    filtro = filtro or {}
+    local res = {}
+    local necesita_estado = filtro.estado and filtro.estado ~= "todos"
+    if orden == "recientes" then
+        -- Marca la última lectura de cada libro.
+        for _, h in ipairs(D.historial()) do h.libro.ultima = h.cuando end
+    end
+    for _, l in ipairs(D.libros()) do
+        local pasa = (not filtro.genero) or l.genero == filtro.genero
+        if pasa and necesita_estado then
+            D.estado(l)
+            local e = l.estado == "abandonado" and "leyendo" or l.estado
+            pasa = (e == filtro.estado)
+        end
+        if pasa then table.insert(res, l) end
+    end
+    local cmp
+    if orden == "titulo" then
+        cmp = function(a, b) return sin_acentos(a.titulo) < sin_acentos(b.titulo) end
+    elseif orden == "autor" then
+        cmp = function(a, b)
+            local x, y = sin_acentos(a.autor), sin_acentos(b.autor)
+            if x ~= y then return x < y end
+            return sin_acentos(a.titulo) < sin_acentos(b.titulo)
+        end
+    elseif orden == "agregados" then
+        cmp = function(a, b) return a.mtime > b.mtime end
+    else
+        cmp = function(a, b)
+            local x, y = a.ultima or 0, b.ultima or 0
+            if x ~= y then return x > y end
+            return a.mtime > b.mtime
+        end
+    end
+    table.sort(res, cmp)
+    return res
+end
+
+-- Estadísticas de KOReader (plugin «statistics») ----------------------------------
+
+local function abrir_estadisticas()
+    local ruta = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if lfs.attributes(ruta, "mode") ~= "file" then return nil end
+    local ok, SQ3 = pcall(require, "lua-ljsqlite3/init")
+    if not ok then return nil end
+    local ok2, conn = pcall(SQ3.open, ruta)
+    if not ok2 then return nil end
+    return conn
+end
+
+local function consulta(conn, sql)
+    local ok, res = pcall(conn.exec, conn, sql)
+    if not ok then
+        logger.warn("Biblioteca: consulta fallida", res)
+        return nil
+    end
+    return res
+end
+
+local function medianoche(t)
+    local d = os.date("*t", t)
+    d.hour, d.min, d.sec = 0, 0, 0
+    return os.time(d)
+end
+
+--- { racha = días, semana = segundos, dias = {7 valores, lunes primero}, hoy = índice,
+---   mapa = segundos por día de las últimas `semanas` semanas (lunes de la primera = 1),
+---   mapa_hoy = índice de hoy en `mapa`, semanas = n }
+function D.estadisticas(semanas)
+    semanas = semanas or 22
+    local res = { racha = 0, semana = 0, dias = { 0, 0, 0, 0, 0, 0, 0 }, hoy = 1, disponible = false,
+        mapa = {}, semanas = semanas, mapa_hoy = 1 }
+    for i = 1, semanas * 7 do res.mapa[i] = 0 end
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    res.disponible = true
+    local hoy0 = medianoche(os.time())
+    local wday = os.date("*t").wday -- 1 = domingo
+    local desde_lunes = (wday + 5) % 7
+    res.hoy = desde_lunes + 1
+    local lunes = hoy0 - desde_lunes * 86400
+    local primer_lunes = lunes - (semanas - 1) * 7 * 86400
+    res.mapa_hoy = (semanas - 1) * 7 + res.hoy
+    local filas = consulta(conn, string.format(
+        "SELECT date(start_time,'unixepoch','localtime'), sum(duration) FROM page_stat_data WHERE start_time >= %d GROUP BY 1;",
+        primer_lunes - 86400))
+    if filas and filas[1] then
+        local indice = {}
+        -- +3600 s para que un cambio de horario no corra la fecha.
+        for i = 0, semanas * 7 - 1 do indice[os.date("%Y-%m-%d", primer_lunes + i * 86400 + 3600)] = i + 1 end
+        local base = (semanas - 1) * 7
+        for i = 1, #filas[1] do
+            local k = indice[filas[1][i]]
+            if k then
+                local s = tonumber(filas[2][i]) or 0
+                res.mapa[k] = s
+                if k > base then
+                    res.dias[k - base] = s
+                    res.semana = res.semana + s
+                end
+            end
+        end
+    end
+    local dias = consulta(conn, string.format(
+        "SELECT DISTINCT date(start_time,'unixepoch','localtime') FROM page_stat_data WHERE start_time >= %d ORDER BY 1 DESC;",
+        hoy0 - 400 * 86400))
+    if dias and dias[1] then
+        local leidos = {}
+        for i = 1, #dias[1] do leidos[dias[1][i]] = true end
+        local t = hoy0 + 3600
+        if not leidos[os.date("%Y-%m-%d", t)] then t = t - 86400 end -- hoy aún sin leer: cuenta desde ayer
+        while leidos[os.date("%Y-%m-%d", t)] do
+            res.racha = res.racha + 1
+            t = t - 86400
+        end
+    end
+    pcall(conn.close, conn)
+    return res
+end
+
+--- Segundos por página promedio: del libro si hay datos, si no del total.
+local function segundos_por_pagina(conn, md5)
+    if md5 and md5:match("^%x+$") then
+        local f = consulta(conn, string.format(
+            "SELECT total_read_time, total_read_pages FROM book WHERE md5 = '%s' ORDER BY last_open DESC LIMIT 1;", md5))
+        if f and f[1] and f[1][1] then
+            local t, p = tonumber(f[1][1]) or 0, tonumber(f[2][1]) or 0
+            if p >= 10 and t > 0 then return t / p end
+        end
+    end
+    local g = consulta(conn, "SELECT sum(total_read_time), sum(total_read_pages) FROM book;")
+    if g and g[1] and g[1][1] then
+        local t, p = tonumber(g[1][1]) or 0, tonumber(g[2][1]) or 0
+        if p >= 50 and t > 0 then return t / p end
+    end
+end
+
+--- Segundos que faltan para terminar el libro, o nil si no hay datos.
+function D.tiempo_restante(libro)
+    D.estado(libro)
+    if not libro.paginas then D.extra(libro, false) end
+    if not libro.paginas then return nil end
+    local conn = abrir_estadisticas()
+    if not conn then return nil end
+    local spp = segundos_por_pagina(conn, libro.md5)
+    pcall(conn.close, conn)
+    if not spp then return nil end
+    return libro.paginas * (1 - (libro.porcentaje or 0)) * spp
+end
+
+--- Segundos promedio por página del lector (para estimar libros sin abrir).
+function D.ritmo_general()
+    if D._ritmo ~= nil then return D._ritmo or nil end
+    local conn = abrir_estadisticas()
+    if not conn then D._ritmo = false; return nil end
+    D._ritmo = segundos_por_pagina(conn, nil) or false
+    pcall(conn.close, conn)
+    return D._ritmo or nil
+end
+
+--- Libro corto: menos de ~4 h. Usa páginas si se conocen; si no, el tamaño del EPUB.
+function D.es_corto(libro)
+    D.estado(libro)
+    if not libro.paginas then D.extra(libro, false) end
+    if libro.paginas then
+        local spp = D.ritmo_general() or 72
+        return libro.paginas * spp <= 4 * 3600, libro.paginas * spp
+    end
+    if libro.ext == "epub" then return libro.tam > 0 and libro.tam < 350 * 1024, nil end
+    return false, nil
+end
+
+-- Subrayados ----------------------------------------------------------------------
+
+--- Subrayados del libro: { {id, texto, nota, capitulo, fecha, pagina} }
+function D.subrayados(libro)
+    D.estado(libro)
+    local res = {}
+    for _, a in ipairs(libro._anotaciones or {}) do
+        if type(a) == "table" and a.text and a.text ~= "" and (a.drawer or a.pos0) then
+            table.insert(res, {
+                id = tostring(a.datetime or "") .. "|" .. tostring(a.pageno or a.page or ""),
+                texto = a.text:gsub("%s+", " "),
+                nota = a.note,
+                capitulo = a.chapter,
+                fecha = a.datetime,
+                pagina = a.pageno,
+            })
+        end
+    end
+    return res
+end
+
+--- Un subrayado distinto cada día, tomado de los libros del historial.
+function D.subrayado_del_dia()
+    local todos = {}
+    for _, h in ipairs(D.historial(40)) do
+        for _, s in ipairs(D.subrayados(h.libro)) do
+            if #s.texto <= 220 then table.insert(todos, { sub = s, libro = h.libro }) end
+        end
+    end
+    if #todos == 0 then return nil end
+    local dia = tonumber(os.date("%Y%j")) or 1
+    return todos[(dia % #todos) + 1]
+end
+
+-- Periódico ------------------------------------------------------------------------
+
+function D.ruta_periodico()
+    return G_reader_settings:readSetting("biblioteca_periodico") or "/mnt/us/periodico/edicion.json"
+end
+
+--- Lee la edición del periódico (JSON). Devuelve edicion o nil, motivo.
+function D.periodico()
+    local ruta = D.ruta_periodico()
+    local f = io.open(ruta, "r")
+    if not f then return nil, "sin_archivo" end
+    local texto = f:read("*a")
+    f:close()
+    local ok, rapidjson = pcall(require, "rapidjson")
+    if not ok then return nil, "sin_json" end
+    local ok2, ed = pcall(rapidjson.decode, texto)
+    if not ok2 or type(ed) ~= "table" or type(ed.notas) ~= "table" or #ed.notas == 0 then
+        return nil, "invalido"
+    end
+    ed.fuentes = 0
+    local vistas = {}
+    for _, n in ipairs(ed.notas) do
+        if n.fuente and not vistas[n.fuente] then vistas[n.fuente] = true; ed.fuentes = ed.fuentes + 1 end
+    end
+    ed.modificado = lfs.attributes(ruta, "modification")
+    return ed
+end
+
+-- Formatos en español ---------------------------------------------------------------
+
+local DIAS = { "domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado" }
+local DIAS_CORTOS = { "Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" }
+local MESES = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+    "septiembre", "octubre", "noviembre", "diciembre" }
+local MESES_CORTOS = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" }
+D.MESES_CORTOS = MESES_CORTOS
+
+function D.hora(t)
+    local d = os.date("*t", t)
+    if G_reader_settings:isTrue("twelve_hour_clock") then
+        local h = d.hour % 12
+        if h == 0 then h = 12 end
+        return string.format("%d:%02d %s", h, d.min, d.hour < 12 and "a. m." or "p. m.")
+    end
+    return string.format("%d:%02d", d.hour, d.min)
+end
+
+function D.fecha_corta(t)
+    local d = os.date("*t", t)
+    return string.format("%s %d %s", DIAS_CORTOS[d.wday], d.day, MESES_CORTOS[d.month])
+end
+
+function D.fecha_larga(t, con_dia)
+    local d = os.date("*t", t)
+    local s = string.format("%d de %s", d.day, MESES[d.month])
+    if con_dia then s = DIAS[d.wday]:gsub("^%l", string.upper) .. " " .. s end
+    return s
+end
+
+--- "2026-11-30" → tiempo local a mediodía.
+function D.fecha_iso(s)
+    local a, m, d = tostring(s or ""):match("^(%d+)-(%d+)-(%d+)")
+    if not a then return nil end
+    return os.time{ year = tonumber(a), month = tonumber(m), day = tonumber(d), hour = 12 }
+end
+
+--- Nombre para el saludo; se cambia en Herramientas → Biblioteca. Vacío = sin nombre.
+function D.nombre()
+    local n = G_reader_settings:readSetting("biblioteca_nombre")
+    if n == nil then n = "Mariano" end
+    return n
+end
+
+function D.saludo()
+    local h = os.date("*t").hour
+    local s
+    if h < 6 then s = "Buenas noches"
+    elseif h < 13 then s = "Buenos días"
+    elseif h < 20 then s = "Buenas tardes"
+    else s = "Buenas noches" end
+    local n = D.nombre()
+    if n ~= "" then s = s .. ", " .. n end
+    return s
+end
+
+function D.hace(t)
+    if not t or t == 0 then return "" end
+    local dias = math.floor((medianoche(os.time()) - medianoche(t)) / 86400 + 0.5)
+    if dias <= 0 then return "hoy" end
+    if dias == 1 then return "ayer" end
+    if dias < 30 then return "hace " .. dias .. " d" end
+    local meses = math.floor(dias / 30)
+    if meses < 12 then return meses == 1 and "hace 1 mes" or ("hace " .. meses .. " meses") end
+    local anios = math.floor(dias / 365)
+    return anios == 1 and "hace 1 año" or ("hace " .. anios .. " años")
+end
+
+function D.duracion(seg, larga)
+    seg = math.floor((seg or 0) + 0.5)
+    local h = math.floor(seg / 3600)
+    local m = math.floor((seg % 3600) / 60)
+    if h > 0 then
+        if larga then return string.format("%d h %d min", h, m) end
+        return string.format("%d h", h), string.format("%d min", m)
+    end
+    return string.format("%d min", m), ""
+end
+
+function D.porcentaje(p)
+    return string.format("%d %%", math.floor((p or 0) * 100 + 0.5))
+end
+
+function D.bateria()
+    local Device = require("device")
+    if not Device:hasBattery() then return nil end
+    local ok, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
+    if ok and cap then return cap .. " %" end
+end
+
+-- Sorpréndeme -------------------------------------------------------------------------
+
+--- filtros = { sin_empezar=bool, ficcion=bool, corto=bool, genero=nombre|nil }
+-- Devuelve libro, motivo (texto) o nil si nada cumple.
+function D.sorpresa(filtros, excluir, actual)
+    filtros = filtros or {}
+    excluir = excluir or {}
+    local candidatos = {}
+    for _, l in ipairs(D.libros()) do
+        local ok = not excluir[l.ruta]
+        if ok and filtros.genero then ok = l.genero == filtros.genero end
+        if ok and filtros.ficcion then ok = D.GENEROS_FICCION[l.genero] == true end
+        if ok and filtros.sin_empezar then D.estado(l); ok = not l.abierto end
+        if ok then table.insert(candidatos, l) end
+    end
+    -- «Corto» es más caro de calcular: se prueba al azar hasta encontrar uno.
+    local intentos = 0
+    while #candidatos > 0 and intentos < 80 do
+        intentos = intentos + 1
+        local i = math.random(#candidatos)
+        local l = candidatos[i]
+        local corto, segundos = false, nil
+        if filtros.corto then
+            corto, segundos = D.es_corto(l)
+        end
+        if not filtros.corto or corto then
+            return l, D.motivo(l, actual, segundos)
+        end
+        table.remove(candidatos, i)
+    end
+    return nil
+end
+
+--- Explicación de por qué salió este libro, solo con hechos.
+function D.motivo(libro, actual, segundos)
+    D.estado(libro)
+    local partes = {}
+    if not libro.abierto then
+        local dias = math.floor((os.time() - (libro.mtime or 0)) / 86400)
+        if libro.mtime and dias < 60 then
+            table.insert(partes, "Lo agregaste " .. D.hace(libro.mtime) .. " y todavía no lo abres.")
+        else
+            table.insert(partes, "Nunca lo has abierto.")
+        end
+    elseif libro.estado == "terminado" then
+        table.insert(partes, "Ya lo terminaste: ¿una relectura?")
+    else
+        local cuando = libro.ultima and (" " .. D.hace(libro.ultima)) or ""
+        table.insert(partes, "Lo dejaste en el " .. D.porcentaje(libro.porcentaje) .. cuando .. ".")
+    end
+    if segundos then
+        table.insert(partes, "Es corto: unas " .. math.max(1, math.floor(segundos / 3600 + 0.5)) .. " h.")
+    end
+    if actual and actual.genero == libro.genero and actual.ruta ~= libro.ruta and libro.genero ~= SIN_GENERO then
+        table.insert(partes, "Es del mismo estante que el libro que estás leyendo.")
+    end
+    return table.concat(partes, " ")
+end
+
+return D

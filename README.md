@@ -1,0 +1,54 @@
+# Biblioteca para KOReader
+
+Plugin de KOReader con una pantalla de inicio propia, diseñada a tamaño real para el Kindle 11 (6", 1072×1448, 300 ppp, 16 grises). Está escrito en Lua con los widgets de KOReader y no necesita servidor.
+
+## Qué hace
+- **Inicio**, en 2 páginas que se pasan deslizando:
+  - Página 1: saludo con tu nombre, seguir leyendo, Sorpréndeme, frase del día (toca para ver otra) y titular del periódico.
+  - Página 2: racha en cuadritos tipo GitHub (más oscuro = más tiempo leído), tiempo de la semana y recién agregados.
+- **Libros**: lista de 6 por página o mosaico de 3×2, con filtro por estado y género y 4 órdenes. Mantener pulsado un libro abre el menú de KOReader: estado, Reset, Collections, Delete, Remove from history, Show folder, información, portada, descripción y botones de otros plugins.
+- **Ficha del libro**: progreso, Continuar y sus subrayados.
+- **Sorpréndeme**: un libro al azar con filtros (sin empezar, ficción, corto, género) y el motivo de la elección.
+- **Diario**: lee `/mnt/us/periodico/edicion.json`; el formato está en `periodico-ejemplo.json`.
+- **Notas**: libros con subrayados y envío a Notion (una página por libro).
+
+## Configuración en el Kindle
+Todo está en Herramientas → Biblioteca:
+- abrir al iniciar;
+- nombre del saludo;
+- carpeta de libros (por defecto `/mnt/us/Libros`, donde la primera carpeta es el género);
+- archivo del periódico;
+- conexión con Notion.
+
+Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`.
+
+Para salir al explorador de archivos, desliza hacia abajo desde arriba.
+
+## Instalar o actualizar
+Con KOReader cerrado y el Kindle montado:
+```bash
+rsync -a --exclude '._*' biblioteca.koplugin/ /Volumes/Kindle/koreader/plugins/biblioteca.koplugin/ && dot_clean -m /Volumes/Kindle/koreader/plugins/biblioteca.koplugin
+```
+
+## Probar en el Mac
+Necesitas `luajit` y una copia de `koreader/frontend` (por ejemplo, un clon del repositorio de KOReader):
+```bash
+cd pruebas && luajit probar.lua ../biblioteca.koplugin <ruta>/koreader/frontend .
+```
+La prueba arma y pinta todas las pantallas con datos falsos, toca cada botón y prueba el menú de pulsación larga.
+
+## Estructura
+- `biblioteca.koplugin/`: el plugin.
+  - `main.lua`: registro y menú.
+  - `bib_pantalla.lua`: navegación, gestos y menú de libro.
+  - `bib_ui.lua`: componentes visuales.
+  - `bib_datos.lua`: libros, estadísticas, subrayados y periódico.
+  - `bib_notion.lua`: envío a Notion.
+  - `bib_frases.lua`: frases del día.
+  - `bib_v_*.lua`: las vistas.
+- `pruebas/`: simulador de KOReader y casos de prueba.
+- `periodico-ejemplo.json`: formato del periódico.
+
+## Pendiente
+- [PENDIENTE: generar `edicion.json` (periódico) y hacerlo llegar al Kindle]
+- [PENDIENTE: crear la integración y la base de Notion y probar el envío real]

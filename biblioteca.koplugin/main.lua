@@ -1,0 +1,159 @@
+--[[
+Biblioteca: pantalla de inicio propia para KOReader en el Kindle 11.
+
+- Se abre al iniciar KOReader y al cerrar un libro (se puede desactivar).
+- También desde el menú: Herramientas → Biblioteca, o con un gesto
+  (acción «Biblioteca: abrir»).
+- Para salir al explorador de archivos: desliza hacia abajo desde arriba.
+]]
+
+local Dispatcher = require("dispatcher")
+local InfoMessage = require("ui/widget/infomessage")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local logger = require("logger")
+
+local Biblioteca = WidgetContainer:extend{
+    name = "biblioteca",
+    is_doc_only = false,
+}
+
+function Biblioteca:onDispatcherRegisterActions()
+    Dispatcher:registerAction("biblioteca_abrir", {
+        category = "none", event = "AbrirBiblioteca", title = "Biblioteca: abrir", general = true,
+    })
+end
+
+function Biblioteca:init()
+    self:onDispatcherRegisterActions()
+    self.ui.menu:registerToMainMenu(self)
+    local es_explorador = self.ui.document == nil
+    if es_explorador and G_reader_settings:nilOrTrue("biblioteca_al_iniciar") then
+        UIManager:nextTick(function() self:onAbrirBiblioteca() end)
+    end
+end
+
+function Biblioteca:onAbrirBiblioteca()
+    local ok, Pantalla = pcall(require, "bib_pantalla")
+    if not ok then
+        logger.err("Biblioteca: no se pudo cargar", Pantalla)
+        UIManager:show(InfoMessage:new{ text = "Biblioteca: no se pudo cargar el plugin.\n" .. tostring(Pantalla) })
+        return true
+    end
+    if Pantalla.instancia then return true end
+    local ok2, pantalla = pcall(Pantalla.new, Pantalla, { ui = self.ui })
+    if not ok2 then
+        logger.err("Biblioteca: error al abrir", pantalla)
+        UIManager:show(InfoMessage:new{ text = "Biblioteca: error al abrir.\n" .. tostring(pantalla) })
+        return true
+    end
+    UIManager:show(pantalla, "full")
+    return true
+end
+
+function Biblioteca:addToMainMenu(menu_items)
+    menu_items.biblioteca = {
+        text = "Biblioteca",
+        sorting_hint = "tools",
+        sub_item_table = {
+            {
+                text = "Abrir la Biblioteca",
+                callback = function() self:onAbrirBiblioteca() end,
+            },
+            {
+                text = "Abrir al iniciar KOReader y al cerrar un libro",
+                checked_func = function() return G_reader_settings:nilOrTrue("biblioteca_al_iniciar") end,
+                callback = function()
+                    G_reader_settings:flipNilOrTrue("biblioteca_al_iniciar")
+                end,
+            },
+            {
+                text_func = function()
+                    local n = require("bib_datos").nombre()
+                    return "Nombre en el saludo: " .. (n ~= "" and n or "ninguno")
+                end,
+                keep_menu_open = true,
+                callback = function(touchmenu_instance)
+                    local InputDialog = require("ui/widget/inputdialog")
+                    local dialogo
+                    dialogo = InputDialog:new{
+                        title = "Nombre en el saludo (vacío = sin nombre)",
+                        input = require("bib_datos").nombre(),
+                        buttons = { {
+                            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialogo) end },
+                            { text = "Guardar", is_enter_default = true, callback = function()
+                                local n = dialogo:getInputText():gsub("^%s+", ""):gsub("%s+$", "")
+                                G_reader_settings:saveSetting("biblioteca_nombre", n)
+                                UIManager:close(dialogo)
+                                if touchmenu_instance then touchmenu_instance:updateItems() end
+                            end },
+                        } },
+                    }
+                    UIManager:show(dialogo)
+                    dialogo:onShowKeyboard()
+                end,
+            },
+            {
+                text_func = function()
+                    return "Carpeta de libros: " .. require("bib_datos").raiz()
+                end,
+                keep_menu_open = true,
+                callback = function(touchmenu_instance)
+                    local PathChooser = require("ui/widget/pathchooser")
+                    UIManager:show(PathChooser:new{
+                        select_file = false,
+                        show_files = false,
+                        path = require("bib_datos").raiz(),
+                        onConfirm = function(ruta)
+                            G_reader_settings:saveSetting("biblioteca_raiz", ruta)
+                            if touchmenu_instance then touchmenu_instance:updateItems() end
+                        end,
+                    })
+                end,
+            },
+            {
+                text_func = function()
+                    return "Archivo del periódico: " .. require("bib_datos").ruta_periodico()
+                end,
+                keep_menu_open = true,
+                callback = function(touchmenu_instance)
+                    local InputDialog = require("ui/widget/inputdialog")
+                    local dialogo
+                    dialogo = InputDialog:new{
+                        title = "Archivo JSON del periódico",
+                        input = require("bib_datos").ruta_periodico(),
+                        buttons = { {
+                            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialogo) end },
+                            { text = "Guardar", is_enter_default = true, callback = function()
+                                local ruta = dialogo:getInputText():gsub("^%s+", ""):gsub("%s+$", "")
+                                if ruta ~= "" then G_reader_settings:saveSetting("biblioteca_periodico", ruta) end
+                                UIManager:close(dialogo)
+                                if touchmenu_instance then touchmenu_instance:updateItems() end
+                            end },
+                        } },
+                    }
+                    UIManager:show(dialogo)
+                    dialogo:onShowKeyboard()
+                end,
+            },
+            {
+                text_func = function()
+                    return require("bib_notion").configurado() and "Notion: conectado" or "Notion: sin conectar"
+                end,
+                sub_item_table_func = function()
+                    local Notion = require("bib_notion")
+                    return {
+                        { text = "Conectar o cambiar token y base", callback = function() Notion.configurar() end },
+                        { text = "Desconectar Notion", enabled_func = function() return Notion.configurado() end,
+                          callback = function()
+                              Notion.olvidar_conexion()
+                              UIManager:show(InfoMessage:new{ text = "Notion desconectado.", timeout = 2 })
+                          end },
+                    }
+                end,
+            },
+        },
+    }
+end
+
+return Biblioteca

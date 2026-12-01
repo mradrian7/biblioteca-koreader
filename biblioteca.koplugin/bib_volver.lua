@@ -28,9 +28,7 @@ end
 function M.es_noticia(ruta)
     if type(ruta) ~= "string" then return false end
     local ok, D = pcall(require, "bib_datos")
-    if not ok then return false end
-    local carpeta = D.rss_carpeta()
-    return carpeta ~= "" and ruta:sub(1, #carpeta) == carpeta
+    return ok and D.es_noticia(ruta) or false
 end
 
 --- Pone el botón en el lector. `al_tocar` se llama al tocarlo.

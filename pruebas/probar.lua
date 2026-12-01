@@ -255,6 +255,30 @@ end)
 if not ok then fallo("main.lua: " .. tostring(err)) end
 if not Pantalla.instancia then fallo("main.lua no abrió la pantalla al iniciar") end
 
+-- Las noticias nunca salen en «Seguir leyendo»
+do
+    local Dn = require("bib_datos")
+    local okn, errn = pcall(function()
+        local libro = Dn.libros()[1]
+        if not libro then error("no hay libros en la prueba") end
+        table.insert(HISTORIAL, 1, { file = libro.ruta, time = os.time() })
+        Dn.olvidar()
+        local antes = Dn.leyendo_ahora()
+        if not antes then table.remove(HISTORIAL, 1) error("no hay libro en curso para la prueba") end
+        local noticia = "/datos/news/Fuente 1/26-11-11_08-01_Zelenski felicitó a Feijóo por su victoria electoral en España y acordaron reunirse próximamente 1.epub"
+        table.insert(HISTORIAL, 1, { file = noticia, time = os.time() + 60 })
+        Dn.olvidar()
+        local despues = Dn.leyendo_ahora()
+        table.remove(HISTORIAL, 1)
+        table.remove(HISTORIAL, 1)
+        Dn.olvidar()
+        if not despues or despues.ruta ~= antes.ruta then error("la noticia desplazó al libro en curso") end
+        if Dn.es_noticia(antes.ruta) then error("el libro en curso parece una noticia") end
+        probar_vista("inicio", { pagina = 1 }, "Inicio con una noticia recién abierta")
+    end)
+    if okn then print("ok  las noticias no salen en «Seguir leyendo»") else fallo("seguir leyendo: " .. tostring(errn)) end
+end
+
 -- Volver al RSS desde una noticia
 do
     local Dv = require("bib_datos")

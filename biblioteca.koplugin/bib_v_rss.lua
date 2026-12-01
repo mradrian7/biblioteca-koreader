@@ -113,17 +113,23 @@ function V.fuentes(P)
     Trapper:wrap(function() nd:viewFeedList() end)
 end
 
+--- Línea «16 fuentes · 210 noticias · …» (siempre de una línea: mismo alto).
+local function linea_datos(P, datos)
+    return U.caja({ ancho = P.CW, relleno = { 14, 0, 14, 0 }, lados = { abajo = true }, borde = U.px(3) },
+        U.linea(table.concat(datos, " · "), "sans_neg", 28, { ancho_max = P.CW }))
+end
+
 local function fila(P, n, ultima)
     local iw = P.CW - U.px(60)
     local contenido = U.extremos(U.columna({
         U.etiqueta(n.fuente),
-        U.hueco_v(8),
-        U.parrafo(n.titulo, "serif_neg", 34, iw, { lineas_max = 2, interlineado = 0.1 }),
         U.hueco_v(6),
+        U.parrafo(n.titulo, "serif_neg", 34, iw, { lineas_max = 2, interlineado = 0.1 }),
+        U.hueco_v(4),
         U.linea(n.publicada and D.dia_y_hora(n.fecha) or ("Descargada " .. D.hace(n.fecha)),
             "sans", 26, { color = U.GRIS_TEXTO }),
     }), U.icono("derecha", 36), P.CW)
-    local caja = U.caja({ ancho = P.CW, relleno = { 20, 0, 20, 0 },
+    local caja = U.caja({ ancho = P.CW, relleno = { 14, 0, 14, 0 },
         lados = (not ultima) and { abajo = true } or nil, borde = (not ultima) and U.px(3) or 0 }, contenido)
     return U.tocable(caja, function() P:abrir_libro({ ruta = n.ruta, regresar = true }) end)
 end
@@ -153,9 +159,9 @@ function V.construir(P, e)
         U.extremos(U.linea("RSS", "serif_neg", 76), U.fila({ editar, U.hueco_h(14), actualizar }), P.CW),
         U.hueco_v(10),
         P:linea_doble(P.CW),
-        U.caja({ ancho = P.CW, relleno = { 14, 0, 14, 0 }, lados = { abajo = true }, borde = U.px(3) },
-            U.linea(table.concat(datos, " · "), "sans_neg", 28, { ancho_max = P.CW })),
+        linea_datos(P, datos),
     }
+    local i_datos = #arriba
     if #cats > 0 then table.insert(arriba, categorias(P, e, cats)) end
     local abajo = {}
 
@@ -185,7 +191,7 @@ function V.construir(P, e)
     local alto_util = P.H - P.PAD_T - P.PAD_B
     local usado = 0
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
-    for _, w in ipairs({ P:indicador("Página 99 de 99 · desliza para pasar"), U.hueco_v(18), P:nav("diario") }) do
+    for _, w in ipairs({ P:nav("diario") }) do
         usado = usado + w:getSize().h
     end
     local muestra = fila(P, { fuente = "Muestra", fecha = os.time(), publicada = true,
@@ -196,14 +202,17 @@ function V.construir(P, e)
     local n_pag = P._rss_por_pagina
     local total = math.max(1, math.ceil(#noticias / n_pag))
     if e.pagina > total then e.pagina = total end
+    if total > 1 then
+        -- la página va en la línea de datos (en lugar de un indicador abajo, para que quepa una noticia más)
+        local con_pagina = {}
+        for _, d in ipairs(datos) do if not d:match("^última") then table.insert(con_pagina, d) end end
+        table.insert(con_pagina, "página " .. e.pagina .. " de " .. total)
+        arriba[i_datos] = linea_datos(P, con_pagina)
+    end
     local desde = (e.pagina - 1) * n_pag + 1
     local hasta = math.min(#noticias, desde + n_pag - 1)
     for i = desde, hasta do
         table.insert(arriba, fila(P, noticias[i], i == hasta))
-    end
-    if total > 1 then
-        table.insert(abajo, P:indicador("Página " .. e.pagina .. " de " .. total .. " · desliza para pasar"))
-        table.insert(abajo, U.hueco_v(18))
     end
     table.insert(abajo, P:nav("diario"))
     return P:componer(arriba, abajo)

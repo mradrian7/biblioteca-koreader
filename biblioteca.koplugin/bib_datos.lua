@@ -192,12 +192,20 @@ end
 
 -- Historial ---------------------------------------------------------------------
 
+--- ¿Es una noticia descargada por News downloader (está en su carpeta)?
+function D.es_noticia(ruta)
+    if type(ruta) ~= "string" then return false end
+    local carpeta = D.rss_carpeta()
+    return carpeta ~= "" and ruta:sub(1, #carpeta) == carpeta
+end
+
 --- Libros abiertos, del más reciente al más antiguo: { {libro=, cuando=} }
+--- Las noticias del RSS no cuentan: nunca salen en «Seguir leyendo».
 function D.historial(n)
     pcall(ReadHistory.reload, ReadHistory)
     local res = {}
     for _, item in ipairs(ReadHistory.hist or {}) do
-        if item.file and lfs.attributes(item.file, "mode") == "file" then
+        if item.file and not D.es_noticia(item.file) and lfs.attributes(item.file, "mode") == "file" then
             local l = D.libro(item.file)
             if l then
                 l.ultima = item.time

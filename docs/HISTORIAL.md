@@ -3,6 +3,8 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- Las noticias del RSS ya no salen en «Seguir leyendo» del inicio, a pedido de Mariano. El historial de la Biblioteca ignora todo lo que está en la carpeta de News downloader (`D.es_noticia`), así que tampoco cuentan en Sorpréndeme ni en Notas. El historial de KOReader no se toca.
+- RSS: caben 4 noticias en vez de 3 (foto de Mariano). El número de página pasa a la línea de datos («… · página 1 de 53») en lugar de un indicador abajo, y las filas son un poco más compactas. El cálculo sigue midiendo, así que no se sale por abajo.
 - El botón ☰ está ahora arriba a la derecha en todas las pantallas: se añadió en RSS, ficha del libro, Sorpréndeme y Filtrar libros (nueva pieza `Pantalla:barra_volver`). A pedido de Mariano.
 - RSS: al leer una noticia hay un botón «‹ RSS» arriba a la izquierda que la cierra y vuelve a la lista, en la misma categoría y página; cerrar la noticia de la forma normal también vuelve ahí. El botón se dibuja dentro de la vista del lector (`bib_volver.lua`) con su propia zona de toque, para no bloquear el resto de la página, y solo aparece en archivos de la carpeta de News downloader. A pedido de Mariano.
 - RSS: corregido que la barra inferior y el indicador de página se salían por abajo con titulares de dos líneas (foto de Mariano). Ahora se calcula cuántas noticias caben midiendo una fila de dos líneas, en lugar de fijar 5.

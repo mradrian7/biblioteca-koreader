@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-01
+- El botón ☰ está ahora arriba a la derecha en todas las pantallas: se añadió en RSS, ficha del libro, Sorpréndeme y Filtrar libros (nueva pieza `Pantalla:barra_volver`). A pedido de Mariano.
 - RSS: al leer una noticia hay un botón «‹ RSS» arriba a la izquierda que la cierra y vuelve a la lista, en la misma categoría y página; cerrar la noticia de la forma normal también vuelve ahí. El botón se dibuja dentro de la vista del lector (`bib_volver.lua`) con su propia zona de toque, para no bloquear el resto de la página, y solo aparece en archivos de la carpeta de News downloader. A pedido de Mariano.
 - RSS: corregido que la barra inferior y el indicador de página se salían por abajo con titulares de dos líneas (foto de Mariano). Ahora se calcula cuántas noticias caben midiendo una fila de dos líneas, en lugar de fijar 5.
 - Inicio, racha: nuevos tonos a pedido de Mariano: nada = vacío con borde gris, menos de 30 min = gris claro, 30–60 = gris medio, 60–90 = gris oscuro, 90 o más = negro.

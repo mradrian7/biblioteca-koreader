@@ -45,7 +45,7 @@ end
 function Libro.construir(P, e)
     local l = libro_actual(P)
     if not l then
-        return P:componer({ P:boton_volver("Volver"), U.hueco_v(40),
+        return P:componer({ P:barra_volver("Volver"), U.hueco_v(40),
             U.parrafo("No se encontró el libro.", "serif_neg", 44, P.CW) }, { P:nav("libros") })
     end
     D.estado(l)
@@ -80,7 +80,7 @@ function Libro.construir(P, e)
     local subs = D.subrayados(l)
     local pendientes = Notion.pendientes(l)
     local arriba = {
-        U.extremos(P:boton_volver("Volver"), U.circulo("buscar", function() P:buscar() end), P.CW),
+        P:barra_volver("Volver", { U.circulo("buscar", function() P:buscar() end) }),
         U.hueco_v(26),
         cabeza,
         U.hueco_v(30),

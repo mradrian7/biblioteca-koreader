@@ -149,7 +149,7 @@ function V.construir(P, e)
     if noticias[1] then table.insert(datos, "última " .. D.hace(noticias[1].fecha)) end
 
     local arriba = {
-        P:boton_volver("Volver"),
+        P:barra_volver("Volver"),
         U.extremos(U.linea("RSS", "serif_neg", 76), U.fila({ editar, U.hueco_h(14), actualizar }), P.CW),
         U.hueco_v(10),
         P:linea_doble(P.CW),

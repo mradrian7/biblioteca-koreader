@@ -464,6 +464,18 @@ function Pantalla:cabecera(titulo, subtitulo, derecha)
     return U.extremos(U.columna(izq), der, self.CW)
 end
 
+--- Fila de arriba de las pantallas secundarias: «‹ Volver» a la izquierda y,
+--- a la derecha, los botones extra que se pasen y siempre el ☰.
+function Pantalla:barra_volver(texto, extras)
+    local der = {}
+    for _, w in ipairs(extras or {}) do
+        table.insert(der, w)
+        table.insert(der, U.hueco_h(14))
+    end
+    table.insert(der, self:boton_menu())
+    return U.extremos(self:boton_volver(texto or "Volver"), U.fila(der), self.CW)
+end
+
 --- «‹ Libros» para volver.
 function Pantalla:boton_volver(texto)
     local fila = U.fila({ U.icono("izquierda", 32), U.hueco_h(10), U.linea(texto, "sans_neg", 32) })

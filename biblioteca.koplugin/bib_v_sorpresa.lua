@@ -62,7 +62,7 @@ function V.construir(P, e)
     })
 
     local arriba = {
-        P:boton_volver("Volver"),
+        P:barra_volver("Volver"),
         U.hueco_v(16),
         U.linea("Sorpréndeme", "serif_neg", 60),
         U.hueco_v(10),

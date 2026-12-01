@@ -183,7 +183,8 @@ local Filtro = {}
 
 function Filtro.construir(P)
     local e = P:est_de("libros")
-    local cab = P:cabecera("Filtrar libros", nil, U.circulo("cerrar", function() P:volver() end, { lado_icono = 30 }))
+    local cab = P:cabecera("Filtrar libros", nil, U.fila({
+        U.circulo("cerrar", function() P:volver() end, { lado_icono = 30 }), U.hueco_h(14), P:boton_menu() }))
 
     -- Estado: control segmentado de 76 px
     local alto_seg = U.px(76)

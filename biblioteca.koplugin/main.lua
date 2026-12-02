@@ -159,6 +159,24 @@ function Biblioteca:addToMainMenu(menu_items)
             },
             {
                 text_func = function()
+                    local d = require("bib_datos").rss_dias()
+                    if d == 0 then return "RSS: guardar las noticias siempre" end
+                    return "RSS: borrar noticias de más de " .. d .. (d == 1 and " día" or " días")
+                end,
+                sub_item_table_func = function()
+                    local items = {}
+                    for _, d in ipairs({ 1, 2, 3, 7, 14, 0 }) do
+                        table.insert(items, {
+                            text = d == 0 and "Nunca (guardarlas siempre)" or (d .. (d == 1 and " día" or " días")),
+                            checked_func = function() return require("bib_datos").rss_dias() == d end,
+                            callback = function() G_reader_settings:saveSetting("biblioteca_rss_dias", d) end,
+                        })
+                    end
+                    return items
+                end,
+            },
+            {
+                text_func = function()
                     return require("bib_notion").configurado() and "Notion: conectado" or "Notion: sin conectar"
                 end,
                 sub_item_table_func = function()

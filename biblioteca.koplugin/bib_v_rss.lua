@@ -98,7 +98,18 @@ function V.actualizar(P)
     NetworkMgr:runWhenOnline(function()
         Trapper:wrap(function()
             nd:loadConfigAndProcessFeeds()
+            -- News downloader no borra nada: aquí se van las noticias de más de N días.
+            local ok, borradas = pcall(D.rss_limpiar)
+            if not ok then
+                require("logger").warn("Biblioteca: fallo al borrar noticias viejas", borradas)
+                borradas = 0
+            end
+            D.olvidar()
             P:reconstruir("full")
+            if borradas > 0 then
+                P:mensaje(borradas .. (borradas == 1 and " noticia borrada" or " noticias borradas")
+                    .. " por tener más de " .. D.rss_dias() .. (D.rss_dias() == 1 and " día." or " días."), 3)
+            end
         end)
     end)
 end

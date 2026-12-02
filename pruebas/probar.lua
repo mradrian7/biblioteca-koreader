@@ -61,6 +61,14 @@ end
 
 -- Recorrido ----------------------------------------------------------------------------------
 local Pantalla = require("bib_pantalla")
+-- Borrado sobre el disco virtual: las pruebas nunca tocan archivos de verdad.
+_G.BORRADOS, _G.CARPETAS_BORRADAS = {}, {}
+-- Las noticias de prueba tienen fechas fijas de noviembre: sin borrado hasta la prueba del final.
+G_reader_settings:saveSetting("biblioteca_rss_dias", 0)
+require("bib_datos")._fs = {
+    borrar_archivo = function(r) if not FS.files[r] then return nil end FS.files[r] = nil; table.insert(BORRADOS, r); return true end,
+    borrar_carpeta_vacia = function(r) FS.dirs[r] = nil; table.insert(CARPETAS_BORRADAS, r); return true end,
+}
 _G.NOTICIAS_SYNC = 0
 local ui = { filesearcher = { onShowFileSearch = function() end },
     newsdownloader = { lazyInitialization = function() end,
@@ -157,6 +165,7 @@ do
             { "https://d/feed" },
         }, true
     end
+    D.olvidar() -- la lista de noticias se guarda en memoria: hay que olvidarla al cambiar la config
     local cats = D.rss_categorias()
     if table.concat(cats, ",") ~= "Venezuela,Mundo,Economía" then fallo("RSS: categorías " .. table.concat(cats, ",")) end
     local n_ven, n_sin = 0, 0
@@ -179,6 +188,7 @@ do
     probar_vista("rss", { pagina = 1 }, "RSS titulares largos")
     probar_vista("rss", { pagina = 2, categoria = "Venezuela" }, "RSS titulares largos, Venezuela p2")
     D.rss_config = original
+    D.olvidar()
 end
 if NOTICIAS_SYNC < 11 or NOTICIAS_SYNC % 10 == 0 then fallo("RSS: actualizar/fuentes no llamaron a News downloader (" .. NOTICIAS_SYNC .. ")") end
 
@@ -284,6 +294,7 @@ do
     local Dv = require("bib_datos")
     local conf_original = Dv.rss_config
     Dv.rss_config = function() return { { "https://a/feed", categoria = "Venezuela", carpeta = "Fuente 1" } }, true end
+    Dv.olvidar()
     local okv, errv = pcall(function()
         Pantalla.instancia = nil
         Pantalla.regreso = nil
@@ -301,6 +312,7 @@ do
         P2:onCloseWidget()
     end)
     Dv.rss_config = conf_original
+    Dv.olvidar()
     if okv then print("ok  volver de una noticia a RSS · Venezuela · página 2") else fallo("volver al RSS: " .. tostring(errv)) end
 
     -- botón «‹ RSS» en el lector
@@ -336,6 +348,63 @@ do
         if next(modulos2) then error("puso el botón en un libro") end
     end)
     if okb then print("ok  botón «‹ RSS» en el lector (solo en noticias)") else fallo("botón RSS: " .. tostring(errb)) end
+end
+
+-- RSS: la lista se guarda en memoria y las noticias viejas se borran al actualizar
+do
+    local Dl = require("bib_datos")
+    local okl, errl = pcall(function()
+        -- memoria: sin D.olvidar() no se vuelve a recorrer la carpeta
+        Dl.olvidar()
+        local antes = #Dl.rss_noticias()
+        AGREGAR_ARCHIVO("/datos/news/Memoria/26-12-01_09-00_Nueva.epub", 1000, os.time())
+        if #Dl.rss_noticias() ~= antes then error("volvió a recorrer la carpeta sin olvidar") end
+        Dl.olvidar()
+        if #Dl.rss_noticias() ~= antes + 1 then error("tras olvidar no ve la noticia nueva") end
+
+        local function nombre(t, titulo) return os.date("%y-%m-%d_%H-%M_", t) .. titulo .. ".epub" end
+        local hace10, hace1 = os.time() - 10 * 86400, os.time() - 86400
+        local vieja = "/datos/news/Vieja Fuente/" .. nombre(hace10, "Noticia vieja")
+        local vieja_sin_fecha = "/datos/news/Otra Vieja/sin fecha vieja.epub"
+        local reciente = "/datos/news/Vieja Fuente2/" .. nombre(hace1, "Noticia de ayer")
+        AGREGAR_ARCHIVO(vieja, 1000, os.time())
+        AGREGAR_ARCHIVO(vieja_sin_fecha, 1000, hace10)
+        AGREGAR_ARCHIVO(reciente, 1000, os.time())
+        AGREGAR_ARCHIVO("/datos/news/feed_config.lua", 100, hace10)
+        AGREGAR_ARCHIVO("/mnt/us/Libros/Viejo/libro viejo.epub", 1000, hace10)
+        table.insert(HISTORIAL, { file = vieja, time = hace10 })
+
+        BORRADOS, CARPETAS_BORRADAS = {}, {}
+        local borrados, carpetas_borradas = BORRADOS, CARPETAS_BORRADAS
+        Dl.olvidar()
+        local esperadas = 0
+        for _, n in ipairs(Dl.rss_noticias()) do if n.fecha < os.time() - 3 * 86400 then esperadas = esperadas + 1 end end
+
+        -- con «nunca» no se borra nada
+        G_reader_settings:saveSetting("biblioteca_rss_dias", 0)
+        if Dl.rss_limpiar() ~= 0 or #borrados ~= 0 then error("con 0 días borró algo") end
+        G_reader_settings:saveSetting("biblioteca_rss_dias", nil)
+
+        local n = Dl.rss_limpiar()
+        if n ~= esperadas or #borrados ~= esperadas then error("borró " .. n .. ", se esperaban " .. esperadas) end
+        if FS.files[vieja] or FS.files[vieja_sin_fecha] then error("no borró las noticias viejas") end
+        if not FS.files[reciente] then error("borró una noticia de ayer") end
+        if not FS.files["/datos/news/feed_config.lua"] then error("borró feed_config.lua") end
+        if not FS.files["/mnt/us/Libros/Viejo/libro viejo.epub"] then error("borró un libro") end
+        for _, r in ipairs(borrados) do if r:sub(1, 11) ~= "/datos/news" or not r:match("%.epub$") then error("borró algo fuera de las noticias: " .. r) end end
+        for _, h in ipairs(HISTORIAL) do if h.file == vieja then error("la noticia borrada sigue en el historial") end end
+        local quitada = false
+        for _, c in ipairs(carpetas_borradas) do
+            if c == "/datos/news" then error("borró la carpeta de noticias") end
+            if c == "/datos/news/Vieja Fuente" then quitada = true end
+        end
+        if not quitada then error("no quitó la carpeta de fuente vacía") end
+        if FS.dirs["/datos/news/Vieja Fuente2"] == nil then error("quitó una carpeta con noticias") end
+        for _, x in ipairs(Dl.rss_noticias()) do if x.fecha < os.time() - 3 * 86400 then error("quedó una noticia vieja en la lista") end end
+        print(string.format("ok  RSS: borradas %d noticias viejas, carpetas vacías quitadas: %d", n, #carpetas_borradas))
+        probar_vista("rss", { pagina = 1 }, "RSS tras borrar las viejas")
+    end)
+    if not okl then fallo("borrar noticias viejas: " .. tostring(errl)) end
 end
 
 print(string.format("\nPintadas: %d · libros abiertos en pruebas: %d · errores: %d", LLAMADAS.pintadas, #LLAMADAS.abiertos, errores))

@@ -80,10 +80,11 @@ function D.libros()
     return lista
 end
 
---- Olvida lo cacheado (al abrir la pantalla o volver de un libro).
+--- Olvida lo cacheado (al abrir la pantalla, volver de un libro o actualizar el RSS).
 function D.olvidar()
     cache.libros = nil
     cache.por_ruta = {}
+    cache.rss_carpeta, cache.rss_conf, cache.rss_hay, cache.rss_noticias = nil, nil, nil, nil
 end
 
 --- Libro por ruta; sirve también para libros fuera de la carpeta (historial).
@@ -487,7 +488,13 @@ end
 -- RSS (plugin «News downloader» de KOReader) ------------------------------------------
 
 --- Carpeta donde News downloader guarda las noticias (con / al final).
+--- Se guarda en memoria hasta D.olvidar(): se consulta una vez por cada libro del historial.
 function D.rss_carpeta()
+    if not cache.rss_carpeta then cache.rss_carpeta = D._rss_carpeta_leer() end
+    return cache.rss_carpeta
+end
+
+function D._rss_carpeta_leer()
     local ok, LuaSettings = pcall(require, "luasettings")
     if ok then
         local ok2, ajustes = pcall(LuaSettings.open, LuaSettings, DataStorage:getSettingsDir() .. "/news_settings.lua")
@@ -508,11 +515,15 @@ end
 ---   carpeta = "Al Jazeera" (comienzo del nombre de la carpeta que crea News downloader,
 ---   que es el título del canal RSS).
 function D.rss_config()
+    if cache.rss_conf then return cache.rss_conf, cache.rss_hay end
+    local conf, hay = {}, false
     local ruta = D.rss_carpeta() .. "feed_config.lua"
-    if lfs.attributes(ruta, "mode") ~= "file" then return {}, false end
-    local ok, conf = pcall(dofile, ruta)
-    if ok and type(conf) == "table" then return conf, true end
-    return {}, false
+    if lfs.attributes(ruta, "mode") == "file" then
+        local ok, leida = pcall(dofile, ruta)
+        if ok and type(leida) == "table" then conf, hay = leida, true end
+    end
+    cache.rss_conf, cache.rss_hay = conf, hay
+    return conf, hay
 end
 
 --- Cantidad de fuentes configuradas en feed_config.lua (nil si no hay archivo).
@@ -552,7 +563,14 @@ end
 --- { ruta, titulo, fuente, categoria (o nil), fecha (os.time), publicada }
 --- publicada = true si la fecha es la de publicación (viene en el nombre del archivo);
 --- si no, es la fecha de descarga.
+--- La lista se guarda en memoria hasta D.olvidar(): pasar de página no vuelve a
+--- recorrer la carpeta. No la modifiques: se comparte entre las vistas.
 function D.rss_noticias()
+    if not cache.rss_noticias then cache.rss_noticias = D._rss_noticias_leer() end
+    return cache.rss_noticias
+end
+
+function D._rss_noticias_leer()
     local res = {}
     local raiz = D.rss_carpeta():gsub("/+$", "")
     if lfs.attributes(raiz, "mode") ~= "directory" then return res end
@@ -592,6 +610,72 @@ function D.rss_noticias()
     end
     table.sort(res, function(a, b) return a.fecha > b.fecha end)
     return res
+end
+
+--- Días que se guardan las noticias antes de borrarlas (0 = no borrar nunca).
+D.RSS_DIAS_POR_DEFECTO = 3
+function D.rss_dias()
+    local d = G_reader_settings:readSetting("biblioteca_rss_dias")
+    if type(d) ~= "number" or d < 0 then d = D.RSS_DIAS_POR_DEFECTO end
+    return d
+end
+
+--- Borrado de archivos (aparte para poder imitarlo en las pruebas).
+D._fs = {
+    borrar_archivo = function(ruta) return os.remove(ruta) end,
+    borrar_carpeta_vacia = function(ruta) return lfs.rmdir and lfs.rmdir(ruta) end,
+}
+
+--- ¿Está vacía la carpeta?
+local function carpeta_vacia(dir)
+    local ok, iter, obj = pcall(lfs.dir, dir)
+    if not ok then return false end
+    for nombre in iter, obj do
+        if nombre ~= "." and nombre ~= ".." then return false end
+    end
+    return true
+end
+
+--- Borra las noticias de más de `dias` días (por defecto, el ajuste) con su progreso
+--- y su entrada del historial, y luego las carpetas de fuente que quedan vacías.
+--- Solo toca EPUB dentro de la carpeta de News downloader; feed_config.lua no se toca.
+--- La fecha es la de publicación (nombre del archivo) o, si no la trae, la de descarga.
+--- Devuelve cuántas noticias borró.
+function D.rss_limpiar(dias)
+    dias = dias or D.rss_dias()
+    if not dias or dias <= 0 then return 0 end
+    D.olvidar()
+    local limite = os.time() - dias * 86400
+    local raiz = D.rss_carpeta():gsub("/+$", "")
+    local borradas, carpetas = 0, {}
+    for _, n in ipairs(D.rss_noticias()) do
+        if n.fecha < limite and D.es_noticia(n.ruta) then
+            local tenia_progreso = DocSettings:hasSidecarFile(n.ruta)
+            if D._fs.borrar_archivo(n.ruta) then
+                borradas = borradas + 1
+                if tenia_progreso then
+                    pcall(function() DocSettings:open(n.ruta):purge() end)
+                end
+                pcall(ReadHistory.removeItemByPath, ReadHistory, n.ruta)
+                local dir = n.ruta:match("^(.*)/[^/]+$")
+                if dir and dir ~= raiz then carpetas[dir] = true end
+            else
+                logger.warn("Biblioteca: no se pudo borrar la noticia", n.ruta)
+            end
+        end
+    end
+    -- Carpetas de fuente vacías, de la más honda a la menos honda.
+    local lista = {}
+    for dir in pairs(carpetas) do table.insert(lista, dir) end
+    table.sort(lista, function(a, b) return #a > #b end)
+    for _, dir in ipairs(lista) do
+        while dir and dir ~= raiz and dir:sub(1, #raiz + 1) == raiz .. "/" and carpeta_vacia(dir) do
+            if not D._fs.borrar_carpeta_vacia(dir) then break end
+            dir = dir:match("^(.*)/[^/]+$")
+        end
+    end
+    D.olvidar()
+    return borradas
 end
 
 -- Periódico ------------------------------------------------------------------------

@@ -15,6 +15,8 @@ _G.G_reader_settings = {
     isTrue = function(_, k) return ajustes[k] == true end,
     nilOrTrue = function(_, k) return ajustes[k] == nil or ajustes[k] == true end,
     flipNilOrTrue = function(_, k) ajustes[k] = not (ajustes[k] == nil or ajustes[k] == true) end,
+    delSetting = function(_, k) ajustes[k] = nil end,
+    flush = function() end,
 }
 
 P["dbg"] = function() return { dassert = function() end, guard = function() end } end
@@ -277,6 +279,12 @@ local UIManager = {
     forceRePaint = function() end,
 }
 P["ui/uimanager"] = function() return UIManager end
+-- Huella falsa (no criptográfica) para probar el PIN sin la librería de KOReader.
+P["ffi/sha2"] = function() return { sha256 = function(t)
+    local h = 2166136261
+    for i = 1, #t do h = (h * 31 + t:byte(i) * 16777619 + i) % 4294967296 end
+    return string.format("%08x%08x", h, #t * 2654435761 % 4294967296)
+end } end
 local function dialogo_falso() return { new = function(_, o) o = o or {}; o.getFields = function() return { "", "" } end; o.onShowKeyboard = function() end; o.getInputText = function() return "" end; return o end } end
 P["ui/widget/infomessage"] = dialogo_falso
 P["ui/widget/buttondialog"] = dialogo_falso

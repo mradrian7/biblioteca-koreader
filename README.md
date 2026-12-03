@@ -13,6 +13,7 @@ Plugin de KOReader con una pantalla de inicio propia, diseñada a tamaño real p
 - **Prensa**: abre directamente el RSS. El Periódico (`bib_v_diario.lua`, lee `/mnt/us/periodico/edicion.json` con el formato de `periodico-ejemplo.json`) está oculto por ahora: no sale en Prensa ni en el inicio.
 - **RSS**: noticias descargadas por el plugin **News downloader** de KOReader, que viene incluido, en orden de fecha. «Fuentes» abre la lista de feeds de KOReader para añadir o quitar RSS; «Actualizar» descarga lo nuevo (necesita wifi). Cada noticia es un EPUB que se lee sin conexión. Arriba hay botones de categoría (Todas, Venezuela, Mundo…): salen del campo `categoria` de cada fuente en `feed_config.lua`, junto con `fuente` (nombre que se muestra) y `carpeta` (comienzo del nombre de la carpeta que crea News downloader, que es el título del canal RSS). Al final de esa fila, el desplegable «Todas las fuentes ▾» filtra por fuente: lista las fuentes de la categoría elegida con cuántas noticias tiene cada una. News downloader ignora esos campos y los conserva al editar las fuentes. Cada noticia muestra el día y la hora de publicación. News downloader no borra nada por su cuenta: al tocar «Actualizar», la Biblioteca borra las noticias de más de 3 días (por fecha de publicación; si no la trae, por fecha de descarga), con su progreso y su entrada del historial, y quita las carpetas de fuente que quedan vacías. Los días se cambian en Herramientas → Biblioteca → RSS (1, 2, 3, 7 o 14 días, o nunca). Al leerla, el botón «‹ RSS» (arriba a la izquierda) vuelve a la lista en la misma categoría y página.
 - **Notas**: libros con subrayados y envío a Notion (una página por libro).
+- **Bloqueo con PIN** (2 a 6 dígitos): en el menú ☰, «Poner bloqueo con PIN» pide el PIN dos veces; luego salen «Cambiar PIN» y «Quitar bloqueo con PIN», que piden el actual. Con el bloqueo puesto, el teclado aparece al abrir KOReader y al despertar el Kindle, también dentro de un libro, y al acertar vuelves a donde estabas. Tras 5 fallos seguidos hay que esperar 30 s, y cada tanda de 5 fallos más duplica la espera (hasta 15 min). El PIN no se guarda: solo su huella SHA-256 con sal, en los ajustes de KOReader. Protege KOReader, no el sistema del Kindle ni el acceso por cable USB. Reemplaza al plugin ScreenLock PIN, que queda instalado pero desactivado en KOReader.
 
 ## Configuración en el Kindle
 Todo está en Herramientas → Biblioteca:
@@ -26,6 +27,9 @@ Todo está en Herramientas → Biblioteca:
 Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`. Con 10 frases o más, la Biblioteca usa solo ese archivo. El orden es al azar: cambia cada vez que abres la Biblioteca, al despertar el Kindle y al tocarla, sin repetir hasta pasar por todas.
 
 Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Prensa y Notas). Abre un menú con Explorador de archivos, Historial, Menú de KOReader y Cerrar KOReader.
+
+## Si olvidas el PIN
+Con KOReader cerrado y el Kindle conectado al Mac, abre `koreader/settings.reader.lua` y borra el bloque `["biblioteca_pin"] = { ... },` (y, si están, las líneas `biblioteca_pin_fallos` y `biblioteca_pin_espera`). Al abrir KOReader ya no pedirá PIN.
 
 ## Instalar o actualizar
 Con KOReader cerrado y el Kindle montado:
@@ -53,6 +57,7 @@ cd pruebas && luajit vista_previa.lua ../biblioteca.koplugin <ruta>/koreader/fro
   - `bib_datos.lua`: libros, estadísticas, subrayados y periódico.
   - `bib_notion.lua`: envío a Notion.
   - `bib_frases.lua`: frases del día.
+  - `bib_bloqueo.lua`: bloqueo con PIN (teclado, huella del PIN y esperas).
   - `bib_v_*.lua`: las vistas.
 - `pruebas/`: simulador de KOReader y casos de prueba.
 - `periodico-ejemplo.json`: formato del periódico.

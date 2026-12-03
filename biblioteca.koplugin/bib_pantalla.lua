@@ -317,6 +317,15 @@ function Pantalla:mostrar_menu()
             accion = function() self:modo_avion(not en_avion) end,
         })
     end
+    local okb, Bloqueo = pcall(require, "bib_bloqueo")
+    if okb then
+        if Bloqueo.activo() then
+            table.insert(opciones, { texto = "Cambiar PIN", accion = function() self:cambiar_pin() end })
+            table.insert(opciones, { texto = "Quitar bloqueo con PIN", accion = function() self:quitar_pin() end })
+        else
+            table.insert(opciones, { texto = "Poner bloqueo con PIN", accion = function() self:poner_pin() end })
+        end
+    end
     if ui and ui.history and ui.history.onShowHist then
         table.insert(opciones, { texto = "Historial", accion = function() llamar(ui.history.onShowHist, ui.history) end })
     end
@@ -330,6 +339,32 @@ function Pantalla:mostrar_menu()
         end })
     end
     self:elegir("Biblioteca", opciones)
+end
+
+-- Bloqueo con PIN (bib_bloqueo) ---------------------------------------------------------
+
+function Pantalla:poner_pin(texto_hecho)
+    local Bloqueo = require("bib_bloqueo")
+    Bloqueo.mostrar({ modo = "nuevo", al_acertar = function(pin)
+        if Bloqueo.guardar(pin) then
+            self:mensaje(texto_hecho or "Bloqueo con PIN activado. Te lo pedirá al abrir KOReader y al despertar el Kindle.", 4)
+        end
+    end })
+end
+
+function Pantalla:cambiar_pin()
+    local Bloqueo = require("bib_bloqueo")
+    Bloqueo.mostrar({ modo = "verificar", al_acertar = function()
+        self:poner_pin("PIN cambiado.")
+    end })
+end
+
+function Pantalla:quitar_pin()
+    local Bloqueo = require("bib_bloqueo")
+    Bloqueo.mostrar({ modo = "verificar", al_acertar = function()
+        Bloqueo.quitar()
+        self:mensaje("Bloqueo con PIN desactivado.", 3)
+    end })
 end
 
 --- Modo avión: en KOReader es apagar el wifi (y que no se vuelva a encender solo).

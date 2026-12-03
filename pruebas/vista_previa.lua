@@ -127,3 +127,19 @@ end
 guardar("inicio", { pagina = 1 }, "inicio-1")
 guardar("inicio", { pagina = 2 }, "inicio-2")
 guardar("rss", { pagina = 1 }, "prensa")
+
+-- Pantalla de bloqueo con PIN (con dos dígitos escritos)
+do
+    local Bl = require("bib_bloqueo")
+    local t = Bl.Teclado:new{ modo = "desbloquear" }
+    t.escrito = "12"
+    t:construir()
+    trazos = {}
+    t:paintTo(lienzo, 0, 0)
+    local f = assert(io.open(salida .. "/bloqueo.svg", "w"))
+    f:write('<svg xmlns="http://www.w3.org/2000/svg" width="1448" height="1448" viewBox="-188 0 1448 1448">',
+        '<rect x="-188" width="1448" height="1448" fill="#ddd"/><rect width="1072" height="1448" fill="#fff"/>',
+        table.concat(trazos, "\n"), "</svg>")
+    f:close()
+    print("guardada bloqueo.svg")
+end

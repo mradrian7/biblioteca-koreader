@@ -7,6 +7,7 @@ Biblioteca: pantalla de inicio propia para KOReader en el Kindle 11.
 - Para salir al explorador de archivos: botón ☰ arriba a la derecha → «Explorador de archivos».
 - Al leer una noticia del RSS hay un botón «‹ RSS» arriba a la izquierda que
   vuelve a la lista, en la misma categoría y página.
+- Bloqueo con PIN (bib_bloqueo.lua): se pone y se quita desde el menú ☰.
 ]]
 
 local Dispatcher = require("dispatcher")
@@ -34,6 +35,23 @@ function Biblioteca:init()
     local regreso = type(pantalla) == "table" and pantalla.regreso
     if es_explorador and (G_reader_settings:nilOrTrue("biblioteca_al_iniciar") or regreso) then
         UIManager:nextTick(function() self:onAbrirBiblioteca() end)
+    end
+    -- Bloqueo con PIN: se pide una vez al abrir KOReader (después de abrir la Biblioteca,
+    -- y queda encima de todo) y luego al despertar (onResume).
+    local okb, Bloqueo = pcall(require, "bib_bloqueo")
+    if okb and not Bloqueo.arranque_hecho then
+        Bloqueo.arranque_hecho = true
+        if Bloqueo.activo() then UIManager:nextTick(function() Bloqueo.bloquear() end) end
+    end
+end
+
+--- Al despertar el Kindle: si hay PIN, se muestra el teclado antes de que se repinte la
+--- pantalla (KOReader cierra el salvapantallas y repinta en el siguiente ciclo).
+function Biblioteca:onResume()
+    local ok, Bloqueo = pcall(require, "bib_bloqueo")
+    if ok then
+        local ok2, err = pcall(Bloqueo.bloquear)
+        if not ok2 then logger.err("Biblioteca: no se pudo mostrar el bloqueo", err) end
     end
 end
 

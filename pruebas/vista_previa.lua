@@ -18,6 +18,8 @@ local libros = {
     "Ciencia ficción/Ray Bradbury - Fahrenheit 451.epub",
     "Psicología y desarrollo personal/Daniel Kahneman - Pensar rápido, pensar despacio.epub",
     "Historia, crónica y memorias/Annie Jacobsen - The Pentagon's Brain.epub",
+    "Novela y cuento/Gabriel García Márquez - Cien años de soledad.epub",
+    "Ciencia ficción/Ursula K. Le Guin - Los desposeídos.epub",
 }
 for i, l in ipairs(libros) do AGREGAR_ARCHIVO("/mnt/us/Libros/" .. l, 500000, ahora - i * 86400) end
 local ender = "/mnt/us/Libros/" .. libros[1]
@@ -32,6 +34,11 @@ SIDECARS[ender].annotations = {
     { text = "Ahora, mientras no esté peleando, sé exactamente quién soy.", drawer = "lighten",
       datetime = "2026-12-01 21:40:00", pageno = 260, chapter = "Capítulo 13" },
 }
+-- Más terminados este año, para ver las portadas apiladas.
+for _, k in ipairs({ 3, 6, 7, 8 }) do
+    SIDECARS["/mnt/us/Libros/" .. libros[k]] = { percent_finished = 1,
+        summary = { status = "complete", modified = os.date("%Y") .. string.format("-%02d-15", k) } }
+end
 SIDECARS["/mnt/us/Libros/" .. libros[2]] = { percent_finished = 0.18, summary = { status = "reading" } }
 SIDECARS["/mnt/us/Libros/" .. libros[5]] = { percent_finished = 0.72, summary = { status = "reading" } }
 HISTORIAL[2] = { file = "/mnt/us/Libros/" .. libros[2], time = ahora - 86400 }

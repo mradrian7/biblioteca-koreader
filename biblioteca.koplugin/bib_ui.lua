@@ -267,6 +267,87 @@ function U.tocable(widget, al_tocar, al_mantener)
     return Tocable:new{ widget, al_tocar = al_tocar, al_mantener = al_mantener }
 end
 
+-- Pila de libros (al estilo de Bookshelf) -------------------------------------
+-- Una sola «portada» con un mosaico de hasta 4 tapas recortadas, borde negro, sombra
+-- desplazada y una etiqueta «×N» en la esquina superior derecha.
+
+local Mosaico = Widget:extend{ libros = nil, total = 0, ancho = 60, alto = 90 }
+
+--- Celdas {x, y, w, h} según cuántas tapas hay: 1 entera, 2 mitades, 3 o 4 en cuadrícula.
+local function celdas(n, w, h)
+    local mw, mh = math.floor(w / 2), math.floor(h / 2)
+    if n <= 1 then return { { 0, 0, w, h } } end
+    if n == 2 then return { { 0, 0, mw, h }, { mw, 0, w - mw, h } } end
+    if n == 3 then return { { 0, 0, mw, h }, { mw, 0, w - mw, mh }, { mw, mh, w - mw, h - mh } } end
+    return { { 0, 0, mw, mh }, { mw, 0, w - mw, mh }, { 0, mh, mw, h - mh }, { mw, mh, w - mw, h - mh } }
+end
+
+function Mosaico:init()
+    self.borde = U.px(2)
+    self.sombra = U.px(5)
+    local iw, ih = self.ancho - 2 * self.borde, self.alto - 2 * self.borde
+    self.piezas = {}
+    local lista = celdas(math.min(4, #self.libros), iw, ih)
+    for i, c in ipairs(lista) do
+        local libro = self.libros[i]
+        local w
+        if libro.portada_bb then
+            local bw, bh = libro.portada_bb:getWidth(), libro.portada_bb:getHeight()
+            -- Llenar la celda y recortar lo que sobra, centrado.
+            local f = math.max(c[3] / bw, c[4] / bh)
+            w = ImageWidget:new{ image = libro.portada_bb:copy(), image_disposable = true,
+                width = c[3], height = c[4], scale_factor = f }
+        else
+            w = U.portada(libro, c[3], c[4], { borde = 0, radio = 0, tam_titulo = 9, tam_autor = 6,
+                relleno = 3, lineas_titulo = 4 })
+        end
+        table.insert(self.piezas, { w = w, x = c[1], y = c[2], cw = c[3], ch = c[4] })
+    end
+    local n = self.total > 0 and self.total or #self.libros
+    self.etiqueta = U.linea("×" .. n, "sans_neg", 18)
+end
+
+function Mosaico:getSize()
+    return Geom:new{ w = self.ancho + self.sombra, h = self.alto + self.sombra }
+end
+
+function Mosaico:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.ancho + self.sombra, h = self.alto + self.sombra }
+    local b = self.borde
+    bb:paintRect(x + self.sombra, y + self.sombra, self.ancho, self.alto, U.GRIS_SOMBRA)
+    bb:paintRect(x, y, self.ancho, self.alto, U.BLANCO)
+    for _, p in ipairs(self.piezas) do p.w:paintTo(bb, x + b + p.x, y + b + p.y) end
+    -- Rayas finas entre tapas.
+    if #self.piezas >= 2 then
+        local mw = self.piezas[2].x
+        bb:paintRect(x + b + mw, y + b, U.px(1), self.alto - 2 * b, U.NEGRO)
+    end
+    if #self.piezas >= 3 then
+        local mh = self.piezas[#self.piezas].y
+        local desde = #self.piezas == 3 and (x + b + self.piezas[2].x) or (x + b)
+        bb:paintRect(desde, y + b + mh, x + self.ancho - b - desde, U.px(1), U.NEGRO)
+    end
+    bb:paintBorder(x, y, self.ancho, self.alto, b, U.NEGRO, 0)
+    -- Etiqueta «×N»: recuadro blanco con borde, montado sobre la esquina.
+    local t = self.etiqueta:getSize()
+    local px, py = U.px(6), U.px(2)
+    local ew, eh = t.w + 2 * px, t.h + 2 * py
+    local ex, ey = x + self.ancho - ew + U.px(4), y - U.px(4)
+    bb:paintRoundedRect(ex, ey, ew, eh, U.BLANCO, U.px(5))
+    bb:paintBorder(ex, ey, ew, eh, U.px(2), U.NEGRO, U.px(5))
+    self.etiqueta:paintTo(bb, ex + px, ey + py)
+end
+
+function Mosaico:free()
+    for _, p in ipairs(self.piezas or {}) do if p.w.free then p.w:free() end end
+    if self.etiqueta and self.etiqueta.free then self.etiqueta:free() end
+end
+
+--- libros: lista de libros (se usan los 4 primeros); total: el número de la etiqueta.
+function U.pila_libros(libros, ancho, alto, total)
+    return Mosaico:new{ libros = libros, ancho = ancho, alto = alto, total = total or #libros }
+end
+
 -- Barra de progreso redondeada -----------------------------------------------
 
 local Barra = Widget:extend{ ancho = 100, alto = 12, porcentaje = 0, fondo = nil, relleno = nil }

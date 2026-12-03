@@ -595,8 +595,8 @@ local function miles(n)
     return t
 end
 
---- El año en dos mitades. A la izquierda, los terminados: cuántos, la meta si hay y
---- las portaditas si caben (tocar fija la meta). A la derecha, páginas y subrayados
+--- El año en dos mitades. A la izquierda, los terminados: la cifra con las portadas
+--- apiladas al lado y la meta si hay. A la derecha, páginas y subrayados
 --- del año, que se cuentan desde el 1 de enero (tocar los subrayados abre Notas).
 local function bloque_terminados(P, t, con_portadas)
     local anio = tonumber(os.date("%Y"))
@@ -605,36 +605,38 @@ local function bloque_terminados(P, t, con_portadas)
     local w = math.floor((P.CW - sep) / 2)
     local w2 = P.CW - sep - w
 
-    -- Izquierda: terminados.
+    -- Izquierda: terminados, la cifra y al lado la pila de portadas al estilo de Bookshelf
+    -- (mosaico de hasta 4 tapas con «×N»). Tocar la pila abre Libros filtrado por
+    -- terminados; el resto, la meta.
     local meta = D.meta_anual()
     local nota
     if meta then
-        nota = t.anio >= meta and "Meta cumplida" or ("meta: " .. meta)
+        nota = t.anio >= meta and "Meta cumplida" or (t.anio .. " de " .. meta)
     elseif t.anterior > 0 then
         nota = t.anterior .. " en " .. (anio - 1)
     elseif t.anio == 0 then
         nota = "Toca para ponerte una meta"
     end
-    local izq = { cifra(w, "Terminados en " .. anio, tostring(t.anio), t.anio == 1 and "libro" or "libros", nota) }
+    local numero = U.columna({
+        U.fila({ U.linea(tostring(t.anio), "serif_neg", 46), U.hueco_h(8),
+            U.linea(t.anio == 1 and "libro" or "libros", "sans", 26) }, "bottom"),
+        U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO }),
+    })
+    local fila = { U.columna({ U.etiqueta("Terminados en " .. anio, nil, 26), U.hueco_v(4), numero }) }
+    if #t.libros_anio > 0 then
+        local ph = U.px(con_portadas or 120)
+        local libros = {}
+        for i, x in ipairs(t.libros_anio) do
+            if i > 4 then break end
+            libros[i] = x.libro
+        end
+        table.insert(fila, U.tocable(U.pila_libros(libros, math.floor(ph * 2 / 3), ph, t.anio),
+            function() P:ir("libros", { estado = "terminado", pagina = 1 }) end))
+    end
+    local izq = { fila[2] and U.extremos(fila[1], fila[2], w, "top") or fila[1] }
     if meta then
         table.insert(izq, U.hueco_v(8))
         table.insert(izq, U.barra(w, U.px(10), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO))
-    end
-    if con_portadas and #t.libros_anio > 0 then
-        local ph = U.px(con_portadas)
-        local pw = math.floor(ph * 2 / 3)
-        local hs = U.px(10)
-        local cabe = math.floor((w + hs) / (pw + hs))
-        local fila = U.fila({}, "top")
-        for i, x in ipairs(t.libros_anio) do
-            if i > cabe then break end
-            if i > 1 then table.insert(fila, U.hueco_h_px(hs)) end
-            table.insert(fila, U.tocable(U.portada(x.libro, pw, ph,
-                { borde = 2, radio = 6, tam_titulo = 11, tam_autor = 8, relleno = 5, lineas_titulo = 4 }),
-                function() P:ver_libro(x.libro) end))
-        end
-        table.insert(izq, U.hueco_v(12))
-        table.insert(izq, fila)
     end
     local col_izq = U.tocable(U.caja({ ancho = w }, U.columna(izq)), function() P:elegir_meta() end)
 
@@ -691,15 +693,7 @@ local function pagina2(P)
     end
     local MIN, MAX = U.px(16), U.px(30)
     local raya_h = U.px(2)
-    -- El año, con portaditas si caben (más grandes si sobra sitio).
-    local anio
-    for _, ph in ipairs({ 96, 78, false }) do
-        anio = bloque_terminados(P, t, ph)
-        local lista = { unpack(grupos) }
-        table.insert(lista, anio)
-        local huecos = #lista - 1
-        if medir(lista) + huecos * (2 * MIN + raya_h) <= alto_util or ph == false then break end
-    end
+    local anio = bloque_terminados(P, t)
     table.insert(grupos, anio)
     local huecos = #grupos - 1
     local aire = math.floor((alto_util - medir(grupos) - huecos * raya_h) / (2 * huecos))

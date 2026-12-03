@@ -1,9 +1,9 @@
 --[[
 Inicio en dos páginas que se pasan deslizando.
-Página 1, de arriba abajo: seguir leyendo con sus datos de lectura; dos columnas con
-los otros libros en curso («También estás leyendo», uno bajo otro) y los recién
-agregados en lista discreta; la frase del día (sin caja); y Sorpréndeme a todo el ancho,
-con un dado que se tira para cambiar de libro.
+Página 1, de arriba abajo: saludo; frase del día grande (sin caja); seguir leyendo con
+sus datos de lectura; «También estás leyendo» (hasta 3 libros más, en fila); y dos
+columnas: recién agregados en lista y el recuadro de Sorpréndeme con un dado que se
+tira para cambiar de libro. Letra mínima: 26 px.
 El RSS no está aquí: se llega desde «Prensa» en la barra de abajo.
 Página 2 («Tu lectura»): racha en cuadritos (tipo GitHub), cifras, gráficos por día de
 la semana y momento del día, y libros terminados en el año, mes a mes.
@@ -35,14 +35,14 @@ end
 local function frase(P)
     local f = require("bib_frases").del_dia()
     local ancho = P.CW - U.px(26)
-    local tam = (#f.texto <= 90) and 30 or 27
-    local hijos = { U.parrafo("«" .. f.texto .. "»", "serif_ita", tam, ancho, { lineas_max = 2, interlineado = 0.15 }) }
+    local tam = (#f.texto <= 60) and 38 or 33
+    local hijos = { U.parrafo("«" .. f.texto .. "»", "serif_ita", tam, ancho, { lineas_max = 2, interlineado = 0.12 }) }
     if f.autor then
-        table.insert(hijos, U.hueco_v(4))
-        table.insert(hijos, U.linea(f.autor, "sans", 22, { color = U.GRIS_TEXTO, ancho_max = ancho }))
+        table.insert(hijos, U.hueco_v(6))
+        table.insert(hijos, U.linea(f.autor, "sans", 26, { color = U.GRIS_TEXTO, ancho_max = ancho }))
     end
     local texto = U.columna(hijos)
-    local bloque = U.fila({ U.rect(U.px(5), texto:getSize().h, U.NEGRO, U.px(2)), U.hueco_h(21), texto }, "top")
+    local bloque = U.fila({ U.rect(U.px(6), texto:getSize().h, U.NEGRO, U.px(3)), U.hueco_h(20), texto }, "top")
     return U.tocable(bloque, function()
         require("bib_frases").siguiente()
         P:reconstruir("ui")
@@ -69,7 +69,7 @@ local function datos_lectura(libro, ancho)
     for i, c in ipairs(celdas) do
         local cw = (i == #celdas) and (ancho - w * (#celdas - 1)) or w
         table.insert(fila, U.caja({ ancho = cw }, U.columna({
-            U.etiqueta(c[1], U.GRIS_CLARO, 22),
+            U.etiqueta(c[1], U.GRIS_CLARO, 26),
             U.hueco_v(4),
             U.linea(c[2], "sans_neg", 32, { color = U.BLANCO, ancho_max = cw - U.px(12) }),
         })))
@@ -95,7 +95,7 @@ local function seguir_leyendo(P, libro)
     end
     D.estado(libro)
     if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
-    local ph = U.px(255)
+    local ph = U.px(230)
     local pw = math.floor(ph * 2 / 3)
     local portada = U.portada(libro, pw, ph, { tam_titulo = 30, color_borde = U.BLANCO, estilo = 2 })
     local col_w = iw - pw - U.px(30)
@@ -107,7 +107,7 @@ local function seguir_leyendo(P, libro)
     local boton = U.boton("Continuar", function() P:abrir_libro(libro) end,
         { invertido_sobre_negro = true, icono = "play", lado_icono = 24, alto = 72, tam = 30 })
     local bloques = {
-        U.etiqueta("Seguir leyendo", U.GRIS_CLARO),
+        U.etiqueta("Seguir leyendo", U.GRIS_CLARO, 26),
         U.tocable(U.columna({ titulo, U.hueco_v(6), autor }), function() P:abrir_libro(libro) end,
             function() P:ver_libro(libro) end),
         U.fila({ pct, U.hueco_h(18), barra }),
@@ -135,67 +135,65 @@ local function seguir_leyendo(P, libro)
     return U.caja({ ancho = ancho, fondo = U.NEGRO, radio = U.px(24), relleno = rel }, U.columna(hijos))
 end
 
---- «También estás leyendo»: los otros libros en curso (hasta 3), uno debajo de otro,
---- con portada pequeña, título, autor, avance y cuándo se abrió. Tocar abre el libro;
---- mantener, su ficha. nil si no hay.
-local function recien_abiertos(P, actual, ancho)
+--- «También estás leyendo»: los otros libros en curso (hasta 3) en una fila, con portada,
+--- título, autor y avance. Tocar abre el libro; mantener, su ficha. nil si no hay.
+local function recien_abiertos(P, actual)
     local libros = {}
     for _, h in ipairs(D.historial(12)) do
         local l = h.libro
         D.estado(l)
         if l.estado ~= "terminado" and (not actual or l.ruta ~= actual.ruta) then
-            table.insert(libros, { libro = l, cuando = h.cuando })
+            table.insert(libros, l)
             if #libros >= 3 then break end
         end
     end
     if #libros == 0 then return nil end
-    local ph = U.px(90)
+    local sep = U.px(24)
+    local w = math.floor((P.CW - 2 * sep) / 3)
+    local ph = U.px(132)
     local pw = math.floor(ph * 2 / 3)
-    local tw = ancho - pw - U.px(18)
-    local hijos = { U.etiqueta("También estás leyendo"), U.hueco_v(14) }
-    for i, h in ipairs(libros) do
-        local l = h.libro
+    local tw = w - pw - U.px(16)
+    local fila = U.fila({}, "top")
+    for i, l in ipairs(libros) do
         if not D.extra(l, true) then P:anotar_sin_portada(l) end
-        local pct = U.linea(D.porcentaje(l.porcentaje), "sans_neg", 22)
+        local pct = U.linea(D.porcentaje(l.porcentaje), "sans_neg", 26)
         local textos = U.columna({
-            U.linea(l.titulo, "serif_neg", 26, { ancho_max = tw }),
-            U.linea((l.autor and (l.autor .. " · ") or "") .. D.hace(h.cuando), "sans", 22,
-                { color = U.GRIS_TEXTO, ancho_max = tw }),
-            U.hueco_v(6),
-            U.fila({ pct, U.hueco_h(10), U.barra(math.min(U.px(200), tw - pct:getSize().w - U.px(10)), U.px(10),
-                l.porcentaje or 0, U.GRIS_PISTA, U.NEGRO) }, "center"),
+            U.parrafo(l.titulo, "serif_neg", 28, tw, { lineas_max = 2, interlineado = 0.04 }),
+            U.linea(l.autor or "", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = tw }),
+            U.hueco_v(8),
+            U.fila({ pct, U.hueco_h(10), U.barra(tw - pct:getSize().w - U.px(10), U.px(10), l.porcentaje or 0,
+                U.GRIS_PISTA, U.NEGRO) }, "center"),
         })
-        local tarjeta = U.fila({ U.portada(l, pw, ph, { tam_titulo = 14, tam_autor = 8, relleno = 6, lineas_titulo = 5 }),
-            U.hueco_h(18), U.caja({ ancho = tw, alto = math.max(ph, textos:getSize().h), valinear = "center" }, textos) }, "top")
-        if i > 1 then table.insert(hijos, U.hueco_v(16)) end
-        table.insert(hijos, U.tocable(tarjeta, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
+        local tarjeta = U.fila({ U.portada(l, pw, ph, { tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }),
+            U.hueco_h(16), U.caja({ ancho = tw, alto = math.max(ph, textos:getSize().h), valinear = "center" }, textos) }, "top")
+        if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
+        table.insert(fila, U.tocable(tarjeta, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
     end
-    return U.columna(hijos)
+    return U.columna({ U.etiqueta("También estás leyendo", nil, 26), U.hueco_v(14), fila })
 end
 
---- Recién agregados como lista discreta: portada mínima, título y autor en una línea
---- cada uno. Caben las filas que entren en `alto`. Tocar abre el libro.
+--- Recién agregados en lista: portada pequeña, título y autor. Caben las filas que entren
+--- en `alto`. Tocar abre el libro; mantener, su ficha.
 local function recien_agregados(P, ancho, alto)
     local total = #D.libros()
-    local cab = U.extremos(U.etiqueta("Recién agregados", U.GRIS_TEXTO),
-        U.tocable(U.linea("Ver los " .. total .. " ›", "sans", 22, { color = U.GRIS_TEXTO }), function()
+    local cab = U.extremos(U.etiqueta("Recién agregados", nil, 26),
+        U.tocable(U.linea("Ver los " .. total .. " ›", "sans_neg", 26), function()
             P:ir("libros", { orden = "agregados", pagina = 1 })
         end), ancho, "bottom")
-    local ph, sep = U.px(66), U.px(14)
+    local ph, sep = U.px(78), U.px(16)
     local pw = math.floor(ph * 2 / 3)
-    local tw = ancho - pw - U.px(14)
+    local tw = ancho - pw - U.px(16)
     local libre = alto - cab:getSize().h - U.px(14)
     local n = math.max(1, math.min(5, math.floor((libre + sep) / (ph + sep))))
     local hijos = { cab, U.hueco_v(14) }
     for i, l in ipairs(D.recien_agregados(n)) do
         if not D.extra(l, true) then P:anotar_sin_portada(l) end
         local textos = U.columna({
-            U.linea(l.titulo, "serif", 24, { ancho_max = tw }),
-            U.linea((l.autor and (l.autor .. " · ") or "") .. D.hace(l.mtime), "sans", 22,
-                { color = U.GRIS_TEXTO, ancho_max = tw }),
+            U.linea(l.titulo, "serif_neg", 27, { ancho_max = tw }),
+            U.linea(l.autor or "", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = tw }),
         })
-        local fila = U.fila({ U.portada(l, pw, ph, { tam_titulo = 10, tam_autor = 7, relleno = 4, lineas_titulo = 4 }),
-            U.hueco_h(14), U.caja({ ancho = tw, alto = ph, valinear = "center" }, textos) }, "top")
+        local fila = U.fila({ U.portada(l, pw, ph, { tam_titulo = 11, tam_autor = 7, relleno = 5, lineas_titulo = 4 }),
+            U.hueco_h(16), U.caja({ ancho = tw, alto = ph, valinear = "center" }, textos) }, "top")
         if i > 1 then table.insert(hijos, U.hueco_v_px(sep)) end
         table.insert(hijos, U.tocable(fila, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
     end
@@ -226,9 +224,9 @@ end
 
 local DICHOS = { "El dado eligió", "Hoy te toca", "¿Y si pruebas con…?", "La suerte dice", "Tirada afortunada", "Ni lo pienses" }
 
---- Sorpréndeme a todo el ancho y con juego: un dado grande que se tira (cambia de cara
---- y de libro) y, a su lado, el libro que salió. Tocar portada o título lo abre (mantener:
---- su ficha); «más opciones ›» lleva a Sorpréndeme con filtros.
+--- Sorpréndeme en un recuadro con juego: arriba el dado (se toca para tirarlo: cambia de
+--- cara y de libro) junto a «Sorpréndeme ›» (lleva a la pantalla con filtros) y una frase
+--- según la cara; abajo el libro que salió. Tocar portada o título lo abre; mantener, su ficha.
 local function modulo_sorpresa(P, e, ancho, alto)
     local rel = 24
     local iw = ancho - 2 * U.px(rel) - 2 * U.px(3)
@@ -246,43 +244,44 @@ local function modulo_sorpresa(P, e, ancho, alto)
         e.cara_dado = (otra >= cara) and (otra + 1) or otra -- nunca la misma cara
         P:reconstruir("ui")
     end
-    local lado = math.min(ih, U.px(130))
-    local dado = U.tocable(U.caja({ ancho = lado, alto = ih, valinear = "center" },
-        Dado:new{ lado = lado, cara = cara }), tirar)
-    local mas = U.tocable(U.linea("más opciones ›", "sans", 22, { color = U.GRIS_TEXTO }), function()
-        P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
-    end)
+    local lado = U.px(88)
+    local dado = U.tocable(Dado:new{ lado = lado, cara = cara }, tirar)
+    local tw_cab = iw - lado - U.px(20)
+    local cab = U.fila({ dado, U.hueco_h(20), U.caja({ ancho = tw_cab, alto = lado, valinear = "center" }, U.columna({
+        U.tocable(U.etiqueta("Sorpréndeme ›", nil, 26), function()
+            P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
+        end),
+        U.hueco_v(4),
+        U.linea(libro and (DICHOS[cara] .. ":") or "Toca el dado", "serif_ita", 28, { color = U.GRIS_TEXTO, ancho_max = tw_cab }),
+    })) }, "top")
     if not libro then
-        return P:modulo(ancho, alto, U.fila({ dado, U.hueco_h(28),
-            U.linea("No hay libros en la carpeta.", "sans", 24, { color = U.GRIS_TEXTO }) }, "center"), { relleno = rel })
+        return P:modulo(ancho, alto, U.columna({ cab, U.hueco_v(16),
+            U.parrafo("No hay libros en la carpeta.", "sans", 26, iw, { color = U.GRIS_TEXTO }) }), { relleno = rel })
     end
     D.estado(libro)
     if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
     local function abrir() P:abrir_libro(libro) end
     local function ficha() P:ver_libro(libro) end
     local sombra = U.px(5)
-    local ph = ih - sombra
+    local ph = ih - lado - U.px(18) - sombra
     local pw = math.floor(ph * 2 / 3)
     local portada = U.tocable(U.portada(libro, pw, ph,
-        { sombra = sombra, tam_titulo = 16, tam_autor = 9, relleno = 8, lineas_titulo = 5 }), abrir, ficha)
-    local tw = iw - lado - U.px(28) - pw - sombra - U.px(22)
+        { sombra = sombra, tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }), abrir, ficha)
+    local tw = iw - pw - sombra - U.px(18)
     local _, segundos = D.es_corto(libro)
     local datos = { P.genero_corto(libro.genero) }
     if segundos then table.insert(datos, "~" .. corta(segundos)) end
-    local textos = U.columna({
-        U.linea(DICHOS[cara] .. ":", "serif_ita", 24, { color = U.GRIS_TEXTO }),
-        U.hueco_v(6),
-        U.tocable(U.columna({
-            U.parrafo(libro.titulo, "serif_neg", 30, tw, { lineas_max = 2, interlineado = 0.06 }),
-            U.linea(libro.autor or "", "sans", 22, { color = U.GRIS_TEXTO, ancho_max = tw }),
-        }), abrir, ficha),
+    local textos = U.tocable(U.columna({
+        U.parrafo(libro.titulo, "serif_neg", 30, tw, { lineas_max = 3, interlineado = 0.04 }),
+        U.hueco_v(4),
+        U.linea(libro.autor or "", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = tw }),
         U.hueco_v(8),
-        U.extremos(U.linea(table.concat(datos, " · "), "sans_neg", 22, { ancho_max = tw - U.px(170) }), mas, tw, "bottom"),
-    })
-    return P:modulo(ancho, alto, U.fila({
-        dado, U.hueco_h(28), portada, U.hueco_h(22),
-        U.caja({ ancho = tw, alto = ih, valinear = "center" }, textos),
-    }, "top"), { relleno = rel })
+        U.parrafo(table.concat(datos, " · "), "sans_neg", 26, tw, { lineas_max = 2 }),
+    }), abrir, ficha)
+    return P:modulo(ancho, alto, U.columna({
+        cab, U.hueco_v(18),
+        U.fila({ portada, U.hueco_h(18), textos }, "top"),
+    }), { relleno = rel })
 end
 
 local function pagina1(P, e)
@@ -294,35 +293,30 @@ local function pagina1(P, e)
     local actual = D.leyendo_ahora()
     local arriba = {
         P:cabecera(D.saludo()),
-        U.hueco_v(14),
+        U.hueco_v(12),
+        frase(P),
+        U.hueco_v(22),
         seguir_leyendo(P, actual),
         U.hueco_v(24),
     }
-    -- Dos columnas: los otros libros en curso a la izquierda y, más discretos, los
-    -- recién agregados en lista a la derecha (del mismo alto que la izquierda).
-    local sep = U.px(36)
-    local ancho_izq = math.floor((P.CW - sep) * 0.55)
-    local ancho_der = P.CW - sep - ancho_izq
-    local abiertos = recien_abiertos(P, actual, ancho_izq)
+    local abiertos = recien_abiertos(P, actual)
     if abiertos then
-        local alto_col = math.max(abiertos:getSize().h, U.px(260))
-        table.insert(arriba, U.fila({ abiertos, U.hueco_h_px(sep),
-            U.fila({ U.rect(U.px(2), alto_col, U.GRIS_PISTA), U.hueco_h_px(sep - U.px(2)),
-                recien_agregados(P, ancho_der - sep + U.px(2), alto_col) }, "top"),
-        }, "top"))
-    else
-        table.insert(arriba, recien_agregados(P, P.CW, U.px(260)))
+        table.insert(arriba, abiertos)
+        table.insert(arriba, U.hueco_v(26))
     end
-    table.insert(arriba, U.hueco_v(24))
-    table.insert(arriba, frase(P))
-    table.insert(arriba, U.hueco_v(24))
-    -- Sorpréndeme se queda con lo que sobra (entre 170 y 230 px), dejando aire arriba.
+    -- Abajo, dos columnas del mismo alto: recién agregados (izquierda) y Sorpréndeme.
     local alto_util = P.H - P.PAD_T - P.PAD_B
-    local usado = U.px(18)
+    local usado = U.px(16)
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
     for _, w in ipairs(abajo) do usado = usado + w:getSize().h end
-    local alto = math.max(U.px(170), math.min(U.px(230), alto_util - usado))
-    table.insert(arriba, modulo_sorpresa(P, e, P.CW, alto))
+    local alto = math.max(U.px(270), math.min(U.px(400), alto_util - usado))
+    local sep = U.px(28)
+    local ancho_sor = math.floor((P.CW - sep) * 0.48)
+    local ancho_rec = P.CW - sep - ancho_sor
+    table.insert(arriba, U.fila({
+        recien_agregados(P, ancho_rec, alto), U.hueco_h_px(sep),
+        modulo_sorpresa(P, e, ancho_sor, alto),
+    }, "top"))
     return P:componer(arriba, abajo)
 end
 
@@ -379,7 +373,7 @@ local function cuadricula(est)
     for _, c in ipairs(candidatos) do
         if c.s - ultimo >= 3 then
             local x = (c.s - 1) * paso
-            local w = U.linea(c.mes, "sans", 22, { color = U.GRIS_TEXTO })
+            local w = U.linea(c.mes, "sans", 26, { color = U.GRIS_TEXTO })
             table.insert(meses, U.hueco_h_px(x - usado))
             table.insert(meses, w)
             usado = x + w:getSize().w
@@ -389,7 +383,7 @@ local function cuadricula(est)
     local filas = {}
     for d = 1, 7 do
         local fila = U.fila({ U.caja({ ancho = U.px(COL_DIAS), alto = lado, valinear = "center" },
-            U.linea(letras[d], "sans_neg", 22)) }, "center")
+            U.linea(letras[d], "sans_neg", 26)) }, "center")
         for s = 1, est.semanas do
             local k = (s - 1) * 7 + d
             if k <= est.mapa_hoy then
@@ -407,14 +401,14 @@ end
 
 local function leyenda()
     local lado = U.px(20)
-    local hijos = { U.linea("Menos", "sans", 22, { color = U.GRIS_TEXTO }), U.hueco_h(8) }
+    local hijos = { U.linea("Menos", "sans", 26, { color = U.GRIS_TEXTO }), U.hueco_h(12) }
     local muestras = { 0, 60, 30 * 60, 60 * 60, 90 * 60 }
     for i, s in ipairs(muestras) do
         table.insert(hijos, cuadrito(lado, s))
         if i < #muestras then table.insert(hijos, U.hueco_h(4)) end
     end
-    table.insert(hijos, U.hueco_h(8))
-    table.insert(hijos, U.linea("Más", "sans", 22, { color = U.GRIS_TEXTO }))
+    table.insert(hijos, U.hueco_h(12))
+    table.insert(hijos, U.linea("Más", "sans", 26, { color = U.GRIS_TEXTO }))
     return U.fila(hijos, "center")
 end
 
@@ -445,13 +439,13 @@ local function cifra(P, ancho, etiqueta, valor, unidad, nota)
     local fila = { U.linea(valor, "serif_neg", 46) }
     if unidad and unidad ~= "" then
         table.insert(fila, U.hueco_h(8))
-        table.insert(fila, U.linea(unidad, "sans", 22))
+        table.insert(fila, U.linea(unidad, "sans", 26))
     end
     return P:modulo(ancho, nil, U.columna({
-        U.etiqueta(etiqueta, nil, 22),
+        U.etiqueta(etiqueta, nil, 26),
         U.hueco_v(2),
         U.fila(fila, "bottom"),
-        U.linea(nota or " ", "sans", 22, { color = U.GRIS_TEXTO, ancho_max = iw }),
+        U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = iw }),
     }), { relleno = 20 })
 end
 
@@ -486,7 +480,7 @@ local function barras(valores, letras, ancho, alto, texto_valor, apagar)
     local bw = math.floor(slot * 0.62)
     local maximo, imax = 0, nil
     for i, v in ipairs(valores) do if v > maximo then maximo, imax = v, i end end
-    local alto_num = U.linea("0", "sans", 22):getSize().h + U.px(4)
+    local alto_num = U.linea("0", "sans", 26):getSize().h + U.px(4)
     local util = alto - alto_num
     local fila = U.fila({}, "bottom")
     local pie = U.fila({}, "top")
@@ -494,7 +488,7 @@ local function barras(valores, letras, ancho, alto, texto_valor, apagar)
         local col = {}
         if v > 0 then
             local h = math.max(U.px(6), math.floor(util * v / maximo))
-            table.insert(col, U.linea(texto_valor(v), i == imax and "sans_neg" or "sans", 22))
+            table.insert(col, U.linea(texto_valor(v), i == imax and "sans_neg" or "sans", 26))
             table.insert(col, U.hueco_v(4))
             table.insert(col, U.rect(bw, h, i == imax and U.NEGRO or GRIS_BARRA, U.px(4)))
         else
@@ -504,7 +498,7 @@ local function barras(valores, letras, ancho, alto, texto_valor, apagar)
             U.columna(col, "center")))
         local apagada = apagar and apagar(i)
         table.insert(pie, U.caja({ ancho = slot, alinear = "center" },
-            U.linea(letras[i], i == imax and "sans_neg" or "sans", 22,
+            U.linea(letras[i], i == imax and "sans_neg" or "sans", 26,
                 { color = apagada and U.GRIS_SOMBRA or (i == imax and U.NEGRO or U.GRIS_TEXTO) })))
     end
     return U.columna({ fila, U.hueco_v(6), pie }), imax
@@ -517,12 +511,12 @@ local function modulo_dias(P, det, ancho, alto)
     local iw = ancho - 2 * U.px(24) - 2 * U.px(3)
     local grafico, imax = barras(det.por_dia, { "L", "M", "X", "J", "V", "S", "D" }, iw, U.px(130),
         function(v) return tostring(math.floor(v / 60 + 0.5)) end)
-    local nota = imax and ("Lees más los " .. DIAS_LARGOS[imax] .. " · minutos al día")
+    local nota = imax and ("Lees más los " .. DIAS_LARGOS[imax] .. " · min/día")
         or "Sin lecturas en las últimas 12 semanas"
     return P:modulo(ancho, alto, U.columna({
         U.etiqueta("Por día de la semana"),
         U.hueco_v(2),
-        U.linea(nota, "sans", 22, { color = U.GRIS_TEXTO, ancho_max = iw }),
+        U.linea(nota, "sans", 26, { color = U.GRIS_TEXTO, ancho_max = iw }),
         U.hueco_v(10),
         grafico,
     }), { relleno = 24 })
@@ -535,16 +529,21 @@ local function modulo_franjas(P, det, ancho, alto)
         total = total + v
         if v > vmax then vmax, imax = v, i end
     end
-    local col_txt, col_pct = U.px(124), U.px(66)
+    local col_txt, col_pct = 0, U.px(72)
+    for _, nombre in ipairs(FRANJAS) do
+        local w = U.linea(nombre, "sans_neg", 26):getSize().w
+        if w > col_txt then col_txt = w end
+    end
+    col_txt = col_txt + U.px(16)
     local filas = {}
     for i, nombre in ipairs(FRANJAS) do
         local pct = total > 0 and det.franjas[i] / total or 0
         local fuerte = (i == imax)
         table.insert(filas, U.fila({
-            U.caja({ ancho = col_txt }, U.linea(nombre, fuerte and "sans_neg" or "sans", 22)),
+            U.caja({ ancho = col_txt }, U.linea(nombre, fuerte and "sans_neg" or "sans", 26)),
             U.barra(iw - col_txt - col_pct, U.px(14), pct, U.GRIS_PISTA, fuerte and U.NEGRO or GRIS_BARRA),
             U.caja({ ancho = col_pct, alinear = "right" },
-                U.linea(math.floor(pct * 100 + 0.5) .. " %", fuerte and "sans_neg" or "sans", 22)),
+                U.linea(math.floor(pct * 100 + 0.5) .. " %", fuerte and "sans_neg" or "sans", 26)),
         }, "center"))
         if i < #FRANJAS then table.insert(filas, U.hueco_v(14)) end
     end
@@ -553,7 +552,7 @@ local function modulo_franjas(P, det, ancho, alto)
     return P:modulo(ancho, alto, U.columna({
         U.etiqueta("Momento del día"),
         U.hueco_v(2),
-        U.linea(nota, "sans", 22, { color = U.GRIS_TEXTO, ancho_max = iw }),
+        U.linea(nota, "sans", 26, { color = U.GRIS_TEXTO, ancho_max = iw }),
         U.hueco_v(18),
         U.columna(filas),
     }), { relleno = 24 })
@@ -574,7 +573,7 @@ local function modulo_terminados(P, det)
         U.fila({ U.linea(tostring(t.anio), "serif_neg", 64), U.hueco_h(10),
             U.linea(t.anio == 1 and "libro" or "libros", "sans", 26) }, "bottom") }
     for _, n in ipairs(notas) do
-        table.insert(izq, U.parrafo(n, "sans", 22, izq_w, { color = U.GRIS_TEXTO, lineas_max = 2, interlineado = 0.1 }))
+        table.insert(izq, U.parrafo(n, "sans", 26, izq_w, { color = U.GRIS_TEXTO, lineas_max = 2, interlineado = 0.1 }))
     end
     local letras = { "E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" }
     local grafico = barras(t.meses, letras, iw - izq_w - U.px(20), U.px(120),

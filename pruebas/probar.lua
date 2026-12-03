@@ -520,7 +520,7 @@ do
     D.olvidar()
     P.vista = "inicio"; P:est_de("inicio").pagina = 1; P:construir()
     local t1 = textos()
-    for _, esperado in ipairs({ "HOY", "EN ESTE LIBRO", "RITMO", "RECIÉN AGREGADOS", "más opciones ›", "TAMBIÉN ESTÁS LEYENDO" }) do
+    for _, esperado in ipairs({ "HOY", "EN ESTE LIBRO", "RITMO", "RECIÉN AGREGADOS", "SORPRÉNDEME ›", "TAMBIÉN ESTÁS LEYENDO" }) do
         if not t1:find(esperado, 1, true) then fallo("inicio 1 sin «" .. esperado .. "»") end
     end
     if t1:find("FRASE DEL DÍA", 1, true) then fallo("inicio 1 todavía muestra el título «Frase del día»") end

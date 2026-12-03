@@ -3,7 +3,7 @@
 Plugin de KOReader con una pantalla de inicio propia, diseñada a tamaño real para el Kindle 11 (6", 1072×1448, 300 ppp, 16 grises). Está escrito en Lua con los widgets de KOReader y no necesita servidor.
 
 ## Qué hace
-- **Barra de estado** (arriba, en todas las pantallas): hora, batería, wifi y día; se actualiza cada minuto. En el menú ☰ se pone o quita el **modo avión** (apaga o enciende el wifi).
+- **Barra de estado** (arriba, en todas las pantallas): el día a la izquierda y, a la derecha, wifi, batería y hora; se actualiza cada minuto. En el menú ☰ se pone o quita el **modo avión** (apaga o enciende el wifi).
 - **Inicio**, en 2 páginas que se pasan deslizando:
   - Página 1: saludo con tu nombre, seguir leyendo, Sorpréndeme, frase del día (toca para ver otra) y dos tarjetas de noticias: El Periódico y RSS.
   - Página 2: racha en cuadritos tipo GitHub (más oscuro = más tiempo leído), tiempo de la semana y recién agregados.

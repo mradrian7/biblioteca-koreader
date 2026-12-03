@@ -445,8 +445,8 @@ do
             P.vista = vista
             P:construir()
             local txt, ico = textos_barra(), iconos_barra()
-            if not txt:match("^%d+:%d%d[^|]* | 96 %% | ") then fallo("barra en " .. vista .. ": " .. txt) end
-            local esperado = estado == "apagado" and "bateria sin_wifi" or "bateria wifi"
+            if not txt:match("^[^|]+ de [^|]+ | 96 %% | %d+:%d%d") then fallo("barra en " .. vista .. ": " .. txt) end
+            local esperado = estado == "apagado" and "sin_wifi bateria" or "wifi bateria"
             if ico ~= esperado then fallo("íconos de la barra (" .. estado .. "): " .. ico) end
         end
         pintar("barra " .. estado)

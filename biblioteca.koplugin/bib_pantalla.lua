@@ -111,28 +111,28 @@ end
 
 -- Barra de estado (arriba, en todas las vistas) -------------------------------------
 
---- Hora · batería · wifi · día, de izquierda a derecha.
+--- El día a la izquierda; a la derecha, leyendo de derecha a izquierda: hora, batería y wifi
+--- (en pantalla queda «wifi · batería · hora», con la hora pegada al borde derecho).
 function Pantalla:contenido_barra()
     local ahora = os.time()
     local tam = 24
-    local hijos = { U.linea(D.hora(ahora), "sans_neg", tam) }
-    local function sep() table.insert(hijos, U.hueco_h(22)) end
+    local der = {}
+    local function sep() if #der > 0 then table.insert(der, U.hueco_h(22)) end end
+    local wifi = D.wifi()
+    if wifi then
+        table.insert(der, U.icono(wifi == "apagado" and "sin_wifi" or "wifi", 26,
+            wifi == "encendido" and U.GRIS_TEXTO or nil))
+    end
     local nivel = D.nivel_bateria()
     if nivel then
         sep()
-        table.insert(hijos, U.icono("bateria", 22, nil, nivel))
-        table.insert(hijos, U.hueco_h(8))
-        table.insert(hijos, U.linea(nivel .. " %", "sans", tam))
-    end
-    local wifi = D.wifi()
-    if wifi then
-        sep()
-        table.insert(hijos, U.icono(wifi == "apagado" and "sin_wifi" or "wifi", 26,
-            wifi == "encendido" and U.GRIS_TEXTO or nil))
+        table.insert(der, U.icono("bateria", 22, nil, nivel))
+        table.insert(der, U.hueco_h(8))
+        table.insert(der, U.linea(nivel .. " %", "sans", tam))
     end
     sep()
-    table.insert(hijos, U.linea(D.fecha_larga(ahora, true), "sans", tam))
-    return U.fila(hijos, "center")
+    table.insert(der, U.linea(D.hora(ahora), "sans_neg", tam))
+    return U.extremos(U.linea(D.fecha_larga(ahora, true), "sans", tam), U.fila(der, "center"), self.CW, "center")
 end
 
 --- Vuelve a pintar solo la barra (cada minuto y al cambiar el wifi).

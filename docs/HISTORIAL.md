@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-02
+- Barra de estado reordenada a pedido de Mariano: el día a la izquierda; a la derecha, de derecha a izquierda, hora (pegada al borde), batería y wifi (en pantalla: wifi · batería · hora).
 - Barra de estado arriba en todas las pantallas, de izquierda a derecha: hora, batería (ícono con nivel y %), wifi (ícono: negro conectado, gris encendido sin red, tachado apagado) y el día («Miércoles 2 de diciembre»). Ocupa el margen de arriba que ya existía (`PAD_T`), así que las vistas no pierden espacio. Se repinta sola al empezar cada minuto y al conectarse o desconectarse el wifi, solo esa franja. El inicio ya no repite fecha, hora y batería bajo el saludo. A pedido de Mariano.
 - Modo avión en el menú ☰ de la Biblioteca: «Poner modo avión (apagar wifi)» / «Quitar modo avión (encender wifi)». KOReader en el Kindle no tiene un modo avión aparte; se usa su gestor de red (`toggleWifiOff/On` en modo interactivo, así no se vuelve a encender solo al despertar).
 - Portada de «Seguir leyendo» con ruido al cambiar de vista (se arreglaba al apagar y prender): la pantalla no se declaraba con imágenes, así que KOReader refrescaba sin tramado y el Kindle pintaba la portada con la onda rápida de texto. Ahora la pantalla lleva `dithered = true` y cada refresco pide tramado. Falta confirmarlo en el aparato.

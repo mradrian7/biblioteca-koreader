@@ -1,7 +1,8 @@
 --[[
 Inicio en dos páginas que se pasan deslizando.
 Página 1: frase del día (sin caja), seguir leyendo con sus datos de lectura,
-recién agregados con Sorpréndeme y el RSS.
+recién agregados y Sorpréndeme (un libro sin empezar para abrir o cambiar).
+El RSS no está aquí: se llega desde «Prensa» en la barra de abajo.
 Página 2 («Tu lectura»): racha en cuadritos (tipo GitHub), cifras, gráficos por día de
 la semana y momento del día, y libros terminados en el año, mes a mes.
 ]]
@@ -130,79 +131,93 @@ local function seguir_leyendo(P, libro)
     return U.caja({ ancho = ancho, fondo = U.NEGRO, radio = U.px(24), relleno = rel }, U.columna(hijos))
 end
 
---- Recién agregados (cuatro portadas) y, al final, la ficha de Sorpréndeme.
+--- Recién agregados: una fila de portadas; caben más cuanto más bajas son.
 local function recien_agregados(P, alto_portada)
     local total = #D.libros()
     local cab = U.extremos(U.etiqueta("Recién agregados"),
         U.tocable(U.linea("Ver los " .. total .. " ›", "sans_neg", 26), function()
             P:ir("libros", { orden = "agregados", pagina = 1 })
         end), P.CW, "bottom")
-    local n, sep = 5, U.px(16)
+    local sep = U.px(14)
+    local n = math.floor((P.CW + sep) / (alto_portada * 2 / 3 + sep))
+    n = math.max(4, math.min(7, n))
     local col_w = math.floor((P.CW - (n - 1) * sep) / n)
     local fila = U.fila({}, "top")
-    local libros = D.recien_agregados(n - 1)
-    for i, l in ipairs(libros) do
+    for i, l in ipairs(D.recien_agregados(n)) do
         if not D.extra(l, true) then P:anotar_sin_portada(l) end
         local tarjeta = U.columna({
-            U.portada(l, col_w, alto_portada, { tam_titulo = 24, tam_autor = 13, relleno = 12, lineas_titulo = 5 }),
-            U.hueco_v(8),
-            U.linea(l.titulo, "sans_neg", 22, { ancho_max = col_w }),
-            U.linea(D.hace(l.mtime), "sans", 22, { color = U.GRIS_TEXTO }),
+            U.portada(l, col_w, alto_portada, { tam_titulo = 22, tam_autor = 12, relleno = 10, lineas_titulo = 5 }),
+            U.hueco_v(6),
+            U.linea(D.hace(l.mtime), "sans", 22, { color = U.GRIS_TEXTO, ancho_max = col_w }),
         })
+        if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
         table.insert(fila, U.tocable(tarjeta, function() P:ver_libro(l) end))
-        table.insert(fila, U.hueco_h_px(sep))
     end
-    for _ = #libros + 1, n - 1 do
-        table.insert(fila, U.hueco_h_px(col_w + sep))
-    end
-    local sorpresa = U.columna({
-        U.caja({ ancho = col_w, alto = alto_portada, borde = U.px(3), radio = U.px(8), fondo = U.GRIS_PORTADA,
-            alinear = "center", valinear = "center" }, U.columna({
-            U.caja({ ancho = col_w - U.px(12), alinear = "center" }, U.icono("dado", 64)),
-            U.hueco_v(16),
-            U.caja({ ancho = col_w - U.px(12), alinear = "center" }, U.linea("Sorpréndeme", "sans_neg", 22)),
-        })),
-        U.hueco_v(8),
-        U.linea("Al azar", "sans_neg", 22, { ancho_max = col_w }),
-        U.linea("sin empezar", "sans", 22, { color = U.GRIS_TEXTO }),
-    })
-    table.insert(fila, U.tocable(sorpresa, function()
-        P:ir("sorpresa", { ruta = false, sin_resultado = false })
-    end))
     return U.columna({ cab, U.hueco_v(14), fila })
 end
 
---- Tarjeta del RSS a todo lo ancho; toda la tarjeta es tocable.
-local function tarjeta_rss(P)
-    local noticias = D.rss_noticias()
-    local dato
-    if #noticias > 0 then
-        local fuentes = {}
-        local n_fuentes = 0
-        for _, n in ipairs(noticias) do
-            if n.fuente and not fuentes[n.fuente] then fuentes[n.fuente] = true; n_fuentes = n_fuentes + 1 end
-        end
-        dato = #noticias .. (#noticias == 1 and " noticia" or " noticias")
-        if n_fuentes > 0 then dato = dato .. " · " .. n_fuentes .. (n_fuentes == 1 and " fuente" or " fuentes") end
-        dato = dato .. " · la última " .. D.hace(noticias[1].fecha)
-    else
-        local f = D.rss_fuentes()
-        dato = (f and f > 0) and (f .. (f == 1 and " fuente" or " fuentes") .. " · sin descargar") or "añade fuentes"
-    end
+--- Sorpréndeme: un libro sin empezar elegido al azar, con su portada, cuánto lleva
+--- leerlo y su género; «Abrir» lo empieza, «Otro» elige otro. Tocar la portada o el
+--- texto lleva a la pantalla de Sorpréndeme, con filtros y el motivo de la elección.
+local function modulo_sorpresa(P, e)
+    local ancho = P.CW
     local rel = U.px(24)
-    local iw = P.CW - 2 * rel - 2 * U.px(3)
-    local flecha = U.icono("derecha", 34)
-    local tw = iw - flecha:getSize().w - U.px(12)
-    local textos = U.columna({
-        U.linea("RSS", "serif_neg", 34, { ancho_max = tw }),
-        U.hueco_v(4),
-        U.linea(dato, "sans", 24, { color = U.GRIS_TEXTO, ancho_max = tw }),
+    local iw = ancho - 2 * rel - 2 * U.px(3)
+    local libro = e.sorpresa and D.libro(e.sorpresa)
+    if not libro then
+        libro = D.sorpresa({ sin_empezar = true }) or D.sorpresa({})
+        e.sorpresa = libro and libro.ruta
+    end
+    local function filtros()
+        P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
+    end
+    if not libro then
+        return P:modulo(ancho, nil, U.columna({
+            U.etiqueta("Sorpréndeme"), U.hueco_v(12),
+            U.parrafo("No hay libros en la carpeta.", "sans", 26, iw, { color = U.GRIS_TEXTO }),
+        }), { relleno = 24 })
+    end
+    D.estado(libro)
+    if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
+    local sombra = U.px(6)
+    local ph = U.px(156)
+    local pw = math.floor(ph * 2 / 3)
+    local portada = U.tocable(U.portada(libro, pw, ph,
+        { sombra = sombra, tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }), filtros)
+    local bw = U.px(180)
+    local botones = U.columna({
+        U.boton("Abrir", function() P:abrir_libro(libro) end,
+            { negro = true, alto = 72, ancho = bw, icono = "play", lado_icono = 22, tam = 28 }),
+        U.hueco_v(12),
+        U.boton("Otro", function()
+            local nuevo = D.sorpresa({ sin_empezar = true }, { [libro.ruta] = true })
+            e.sorpresa = nuevo and nuevo.ruta
+            P:reconstruir("ui")
+        end, { alto = 72, ancho = bw, icono = "dado", lado_icono = 28, tam = 28 }),
     })
-    return U.tocable(P:modulo(P.CW, nil, U.extremos(textos, flecha, iw), { relleno = 20, valinear = "center" }),
-        function() P:ir("rss", { pagina = 1 }) end)
+    local tw = iw - pw - sombra - U.px(24) - bw - U.px(20)
+    local _, segundos = D.es_corto(libro)
+    local datos = { P.genero_corto(libro.genero) }
+    if segundos then table.insert(datos, "~" .. corta(segundos) .. " de lectura") end
+    local textos = U.columna({
+        U.etiqueta("Sorpréndeme ›"),
+        U.hueco_v(8),
+        U.parrafo(libro.titulo, "serif_neg", 32, tw, { lineas_max = 2, interlineado = 0.06 }),
+        U.hueco_v(4),
+        U.linea(libro.autor or "", "sans", 24, { color = U.GRIS_TEXTO, ancho_max = tw }),
+        U.hueco_v(6),
+        U.linea(table.concat(datos, " · "), "sans_neg", 22, { ancho_max = tw }),
+    })
+    local alto = math.max(ph + sombra, botones:getSize().h, textos:getSize().h)
+    return P:modulo(ancho, nil, U.fila({
+        portada, U.hueco_h(24),
+        U.caja({ ancho = tw, alto = alto, valinear = "center" }, U.tocable(textos, filtros)),
+        U.hueco_h(20),
+        U.caja({ alto = alto, valinear = "center" }, botones),
+    }, "top"), { relleno = 22 })
 end
 
-local function pagina1(P)
+local function pagina1(P, e)
     local abajo = {
         U.caja({ ancho = P.CW, alinear = "center" }, U.puntos(2, 1, "desliza para ver tus estadísticas")),
         U.hueco_v(24),
@@ -214,21 +229,21 @@ local function pagina1(P)
         frase(P),
         U.hueco_v(22),
         seguir_leyendo(P, D.leyendo_ahora()),
-        U.hueco_v(24),
+        U.hueco_v(22),
     }
-    local rss = tarjeta_rss(P)
-    -- Las portadas de recién agregados toman el alto que queda (entre 200 y 300 px de diseño).
+    local sorpresa = modulo_sorpresa(P, e)
+    -- Las portadas de recién agregados toman el alto que queda (entre 170 y 300 px de diseño).
     local alto_util = P.H - P.PAD_T - P.PAD_B
-    local usado = rss:getSize().h + U.px(22) + U.px(16) -- 16: aire sobre los puntos
+    local usado = sorpresa:getSize().h + U.px(22) + U.px(16) -- 16: aire sobre los puntos
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
     for _, w in ipairs(abajo) do usado = usado + w:getSize().h end
     local prueba = recien_agregados(P, U.px(100))
     local resto = alto_util - usado - (prueba:getSize().h - U.px(100))
     if prueba.free then prueba:free() end
-    local alto_portada = math.max(U.px(200), math.min(U.px(300), resto))
+    local alto_portada = math.max(U.px(170), math.min(U.px(300), resto))
     table.insert(arriba, recien_agregados(P, alto_portada))
     table.insert(arriba, U.hueco_v(22))
-    table.insert(arriba, rss)
+    table.insert(arriba, sorpresa)
     return P:componer(arriba, abajo)
 end
 

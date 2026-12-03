@@ -478,6 +478,25 @@ do
     print("ok  Filtrar libros: sin barra; géneros por cantidad y por nombre")
 end
 
+-- Portadas: cada vista usa una copia; liberar la vista no toca la portada del libro
+do
+    local liberada, copias = false, 0
+    local original = {}
+    function original:copy()
+        copias = copias + 1
+        return { free = function() end, getWidth = function() return 10 end, getHeight = function() return 15 end }
+    end
+    function original:free() liberada = true end
+    local caja = require("bib_ui").portada({ titulo = "X", ruta = "/x.epub", portada_bb = original }, 100, 150)
+    local img = caja[1]
+    if copias ~= 1 or img.image == original or not img.image_disposable then
+        fallo("la portada no usa una copia propia de la imagen")
+    end
+    if img.free then pcall(img.free, img) end
+    if liberada then fallo("liberar la vista liberó la portada compartida del libro") end
+    print("ok  portadas: cada vista dibuja una copia y no libera la del libro")
+end
+
 -- Barra de estado y modo avión ------------------------------------------------------
 do
     local function textos_barra()

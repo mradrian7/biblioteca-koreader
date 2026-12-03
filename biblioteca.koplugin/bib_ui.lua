@@ -648,9 +648,12 @@ function U.portada(libro, ancho, alto, opciones)
     local borde = U.px(opciones.borde or 3)
     local radio = U.px(opciones.radio or 8)
     if libro.portada_bb then
+        -- Cada portada dibuja una copia: si la imagen ya tiene el tamaño pedido, ImageWidget
+        -- no la escala pero la marca para liberar, y al cerrar la vista liberaba la portada
+        -- compartida del libro (se veía rota al volver al inicio o a la ficha).
         local img = ImageWidget:new{
-            image = libro.portada_bb,
-            image_disposable = false,
+            image = libro.portada_bb:copy(),
+            image_disposable = true,
             width = ancho - 2 * borde,
             height = alto - 2 * borde,
             scale_factor = 0, -- ajusta conservando proporción

@@ -34,9 +34,9 @@ Con KOReader cerrado y el Kindle conectado al Mac, abre `koreader/settings.reade
 ## Instalar o actualizar
 Con KOReader cerrado y el Kindle montado:
 ```bash
-rsync -a --exclude '._*' biblioteca.koplugin/ /Volumes/Kindle/koreader/plugins/biblioteca.koplugin/ && dot_clean -m /Volumes/Kindle/koreader/plugins/biblioteca.koplugin
+rsync -a --exclude '._*' biblioteca.koplugin/ /Volumes/Kindle/koreader/plugins/biblioteca.koplugin/ && dot_clean -m /Volumes/Kindle/koreader/plugins
 ```
-Después hay que reiniciar KOReader (el plugin solo se lee al arrancar). Comprueba que en `koreader/plugins` no haya otra carpeta de la Biblioteca (`ls -a /Volumes/Kindle/koreader/plugins | grep -i bibli` debe dar solo `biblioteca.koplugin`): si se instala desde la App Store de KOReader, queda en `._biblioteca.koplugin` con el mismo nombre y KOReader carga esa en lugar de esta.
+Después hay que reiniciar KOReader (el plugin solo se lee al arrancar). Comprueba que en `koreader/plugins` no haya otra carpeta de la Biblioteca (`ls -a /Volumes/Kindle/koreader/plugins | grep -i bibli` debe dar solo `biblioteca.koplugin`; un archivo `._biblioteca.koplugin` de 4 KB es metadato del Mac, sin efecto, y `dot_clean` sobre `plugins` lo quita): si se instala desde la App Store de KOReader, queda en `._biblioteca.koplugin` con el mismo nombre y KOReader carga esa en lugar de esta.
 
 ## Probar en el Mac
 Necesitas `luajit` y una copia de `koreader/frontend` (por ejemplo, un clon del repositorio de KOReader):

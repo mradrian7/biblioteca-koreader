@@ -26,7 +26,7 @@ Todo está en Herramientas → Biblioteca:
 
 Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`. Con 10 frases o más, la Biblioteca usa solo ese archivo. El orden es al azar: cambia cada vez que abres la Biblioteca, al despertar el Kindle y al tocarla, sin repetir hasta pasar por todas.
 
-Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Prensa y Notas). Abre un menú con Explorador de archivos, modo avión, bloqueo con PIN, Meta de libros del año, Historial, Menú de KOReader y Cerrar KOReader. Abajo, una barra de íconos (casa, libro, periódico y lápiz) lleva a Inicio, Libros, Prensa y Notas.
+Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Prensa y Notas). Abre un menú con Explorador de archivos, modo avión, bloqueo con PIN, Meta de libros del año, Historial, Menú de KOReader y Cerrar KOReader. Abajo, una barra de íconos (casa con chimenea, libros, periódico y comillas, al estilo de Flaticon UIcons, dibujados en el plugin) lleva a Inicio, Libros, Prensa y Notas.
 
 ## Si olvidas el PIN
 Con KOReader cerrado y el Kindle conectado al Mac, abre `koreader/settings.reader.lua` y borra el bloque `["biblioteca_pin"] = { ... },` (y, si están, las líneas `biblioteca_pin_fallos` y `biblioteca_pin_espera`). Al abrir KOReader ya no pedirá PIN.

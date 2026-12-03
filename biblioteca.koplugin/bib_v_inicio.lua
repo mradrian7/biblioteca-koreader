@@ -135,6 +135,16 @@ local function seguir_leyendo(P, libro)
     return U.caja({ ancho = ancho, fondo = U.NEGRO, radio = U.px(24), relleno = rel }, U.columna(hijos))
 end
 
+-- Ritmo de la página: todas las secciones llevan el mismo encabezado (etiqueta de 26 px,
+-- con enlace opcional a la derecha) y el mismo aire hasta su contenido.
+local GAP_ETQ = 14
+
+local function encabezado(texto, ancho, enlace, al_tocar)
+    local etq = U.etiqueta(texto, nil, 26)
+    if not enlace then return U.caja({ ancho = ancho }, etq) end
+    return U.extremos(etq, U.tocable(U.linea(enlace, "sans_neg", 26), al_tocar), ancho, "bottom")
+end
+
 --- «También estás leyendo»: los otros libros en curso (hasta 3) en una fila, con portada,
 --- título, autor y avance. Tocar abre el libro; mantener, su ficha. nil si no hay.
 local function recien_abiertos(P, actual)
@@ -165,27 +175,26 @@ local function recien_abiertos(P, actual)
                 U.GRIS_PISTA, U.NEGRO) }, "center"),
         })
         local tarjeta = U.fila({ U.portada(l, pw, ph, { tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }),
-            U.hueco_h(16), U.caja({ ancho = tw, alto = math.max(ph, textos:getSize().h), valinear = "center" }, textos) }, "top")
+            U.hueco_h(16), U.caja({ ancho = tw, alto = math.max(ph, textos:getSize().h) }, textos) }, "top")
         if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
         table.insert(fila, U.tocable(tarjeta, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
     end
-    return U.columna({ U.etiqueta("También estás leyendo", nil, 26), U.hueco_v(14), fila })
+    return U.columna({ encabezado("También estás leyendo", P.CW), U.hueco_v(GAP_ETQ), fila })
 end
 
 --- Recién agregados en lista: portada pequeña, título y autor. Caben las filas que entren
 --- en `alto`. Tocar abre el libro; mantener, su ficha.
 local function recien_agregados(P, ancho, alto)
     local total = #D.libros()
-    local cab = U.extremos(U.etiqueta("Recién agregados", nil, 26),
-        U.tocable(U.linea("Ver los " .. total .. " ›", "sans_neg", 26), function()
-            P:ir("libros", { orden = "agregados", pagina = 1 })
-        end), ancho, "bottom")
+    local cab = encabezado("Recién agregados", ancho, "Ver los " .. total .. " ›", function()
+        P:ir("libros", { orden = "agregados", pagina = 1 })
+    end)
     local ph, sep = U.px(78), U.px(16)
     local pw = math.floor(ph * 2 / 3)
     local tw = ancho - pw - U.px(16)
-    local libre = alto - cab:getSize().h - U.px(14)
+    local libre = alto - cab:getSize().h - U.px(GAP_ETQ)
     local n = math.max(1, math.min(5, math.floor((libre + sep) / (ph + sep))))
-    local hijos = { cab, U.hueco_v(14) }
+    local hijos = { cab, U.hueco_v(GAP_ETQ) }
     for i, l in ipairs(D.recien_agregados(n)) do
         if not D.extra(l, true) then P:anotar_sin_portada(l) end
         local textos = U.columna({
@@ -227,9 +236,6 @@ end
 --- libro sin empezar al azar con portada, título y autor. Tocar portada o título lo abre;
 --- mantener, su ficha. Un dado pequeño en la esquina de abajo a la derecha elige otro.
 local function modulo_sorpresa(P, e, ancho, alto)
-    local rel = 24
-    local iw = ancho - 2 * U.px(rel) - 2 * U.px(3)
-    local ih = alto - 2 * U.px(rel) - 2 * U.px(3)
     local libro = e.sorpresa and D.libro(e.sorpresa)
     if not libro then
         libro = D.sorpresa({ sin_empezar = true }) or D.sorpresa({})
@@ -243,43 +249,51 @@ local function modulo_sorpresa(P, e, ancho, alto)
         e.cara_dado = (otra >= cara) and (otra + 1) or otra -- nunca la misma cara
         P:reconstruir("ui")
     end
-    local lado = U.px(52)
-    -- zona táctil más grande que el dibujo
-    local dado = U.tocable(U.caja({ ancho = U.px(84), alto = U.px(84), alinear = "right", valinear = "bottom" },
-        Dado:new{ lado = lado, cara = cara }), tirar)
-    local etiqueta = U.tocable(U.etiqueta("Sorpréndeme ›", nil, 26), function()
+    -- encabezado fuera del recuadro, a la misma altura que el de recién agregados
+    local cab = U.tocable(encabezado("Sorpréndeme ›", ancho), function()
         P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
     end)
-    local alto_et = etiqueta:getSize().h + U.px(16)
+    local alto_caja = alto - cab:getSize().h - U.px(GAP_ETQ)
+    local rel = 20
+    local iw = ancho - 2 * U.px(rel) - 2 * U.px(3)
+    local ih = alto_caja - 2 * U.px(rel) - 2 * U.px(3)
+    local caja
     if not libro then
-        return P:modulo(ancho, alto, U.columna({ etiqueta, U.hueco_v(16),
-            U.parrafo("No hay libros en la carpeta.", "sans", 26, iw, { color = U.GRIS_TEXTO }) }), { relleno = rel })
+        caja = P:modulo(ancho, alto_caja,
+            U.parrafo("No hay libros en la carpeta.", "sans", 26, iw, { color = U.GRIS_TEXTO }), { relleno = rel })
+    else
+        D.estado(libro)
+        if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
+        local function abrir() P:abrir_libro(libro) end
+        local function ficha() P:ver_libro(libro) end
+        local sombra = U.px(5)
+        local ph = ih - sombra
+        local pw = math.floor(ph * 2 / 3)
+        local portada = U.tocable(U.portada(libro, pw, ph,
+            { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), abrir, ficha)
+        local tw = iw - pw - sombra - U.px(18)
+        -- dado pequeño en la esquina; la zona táctil es más grande que el dibujo
+        local dado = U.tocable(U.caja({ ancho = U.px(72), alto = U.px(72), alinear = "right", valinear = "bottom" },
+            Dado:new{ lado = U.px(48), cara = cara }), tirar)
+        -- título y autor con las líneas que quepan sobre el dado
+        local textos
+        for _, l in ipairs({ { 3, 2 }, { 2, 2 }, { 2, 1 }, { 1, 1 } }) do
+            if textos and textos.free then textos:free() end
+            textos = U.tocable(U.columna({
+                U.parrafo(libro.titulo, "serif_neg", 28, tw, { lineas_max = l[1], interlineado = 0.04 }),
+                U.hueco_v(6),
+                U.parrafo(libro.autor or "", "sans", 26, tw, { lineas_max = l[2], color = U.GRIS_TEXTO }),
+            }), abrir, ficha)
+            if textos:getSize().h + dado:getSize().h <= ph + sombra then break end
+        end
+        local columna = U.columna({
+            textos,
+            U.hueco_v_px(math.max(0, ph + sombra - textos:getSize().h - dado:getSize().h)),
+            U.caja({ ancho = tw, alinear = "right" }, dado),
+        })
+        caja = P:modulo(ancho, alto_caja, U.fila({ portada, U.hueco_h(18), columna }, "top"), { relleno = rel })
     end
-    D.estado(libro)
-    if not D.extra(libro, true) then P:anotar_sin_portada(libro) end
-    local function abrir() P:abrir_libro(libro) end
-    local function ficha() P:ver_libro(libro) end
-    local sombra = U.px(5)
-    local ph = ih - alto_et - sombra
-    local pw = math.floor(ph * 2 / 3)
-    local portada = U.tocable(U.portada(libro, pw, ph,
-        { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), abrir, ficha)
-    local tw = iw - pw - sombra - U.px(18)
-    local textos = U.tocable(U.columna({
-        U.parrafo(libro.titulo, "serif_neg", 28, tw, { lineas_max = 3, interlineado = 0.04 }),
-        U.hueco_v(6),
-        U.parrafo(libro.autor or "", "sans", 26, tw, { lineas_max = 2, color = U.GRIS_TEXTO }),
-    }), abrir, ficha)
-    local alto_dado = dado:getSize().h
-    local columna = U.columna({
-        textos,
-        U.hueco_v_px(math.max(0, ph + sombra - textos:getSize().h - alto_dado)),
-        U.caja({ ancho = tw, alinear = "right" }, dado),
-    })
-    return P:modulo(ancho, alto, U.columna({
-        etiqueta, U.hueco_v(16),
-        U.fila({ portada, U.hueco_h(18), columna }, "top"),
-    }), { relleno = rel })
+    return U.columna({ cab, U.hueco_v(GAP_ETQ), caja })
 end
 
 local function pagina1(P, e)
@@ -289,32 +303,36 @@ local function pagina1(P, e)
         P:nav("inicio"),
     }
     local actual = D.leyendo_ahora()
-    local arriba = {
-        P:cabecera(D.saludo()),
-        U.hueco_v(12),
-        frase(P),
-        U.hueco_v(22),
-        seguir_leyendo(P, actual),
-        U.hueco_v(24),
-    }
+    -- Grupos: el saludo y la frase van juntos (poco aire); entre grupos, el mismo aire.
+    local saludo = U.columna({ P:cabecera(D.saludo()), U.hueco_v(10), frase(P) })
+    local grupos = { saludo, seguir_leyendo(P, actual) }
     local abiertos = recien_abiertos(P, actual)
-    if abiertos then
-        table.insert(arriba, abiertos)
-        table.insert(arriba, U.hueco_v(26))
-    end
-    -- Abajo, dos columnas: recién agregados (izquierda, más ancha) y Sorpréndeme, más chico.
+    if abiertos then table.insert(grupos, abiertos) end
+    -- Ritmo: entre grupos el mismo aire (de 20 a 40 px); antes de los puntos, 24 px.
+    local GAP_MIN, GAP_MAX, AIRE_FINAL = U.px(20), U.px(40), U.px(24)
     local alto_util = P.H - P.PAD_T - P.PAD_B
-    local usado = U.px(16)
-    for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
-    for _, w in ipairs(abajo) do usado = usado + w:getSize().h end
-    local alto = math.max(U.px(270), math.min(U.px(400), alto_util - usado))
+    local fijo = AIRE_FINAL
+    for _, w in ipairs(grupos) do fijo = fijo + w:getSize().h end
+    for _, w in ipairs(abajo) do fijo = fijo + w:getSize().h end
+    local huecos = #grupos -- uno entre cada grupo, contando la fila final
+    -- Fila final: recién agregados (más ancha) y Sorpréndeme, con encabezados alineados
+    -- y las dos columnas terminando a la misma altura.
+    local alto = math.max(U.px(220), math.min(U.px(330), alto_util - fijo - huecos * GAP_MIN))
     local sep = U.px(28)
-    local ancho_sor = math.floor((P.CW - sep) * 0.38) -- Sorpréndeme, más chico que la lista
+    local ancho_sor = math.floor((P.CW - sep) * 0.38)
     local ancho_rec = P.CW - sep - ancho_sor
-    table.insert(arriba, U.fila({
-        recien_agregados(P, ancho_rec, alto), U.hueco_h_px(sep),
-        modulo_sorpresa(P, e, ancho_sor, math.min(alto, U.px(290))),
-    }, "top"))
+    local lista = recien_agregados(P, ancho_rec, alto)
+    local final = U.fila({ lista, U.hueco_h_px(sep),
+        modulo_sorpresa(P, e, ancho_sor, lista:getSize().h) }, "top")
+    table.insert(grupos, final)
+    local gap = math.floor((alto_util - fijo - final:getSize().h) / huecos)
+    gap = math.max(GAP_MIN, math.min(GAP_MAX, gap))
+    local arriba = {}
+    for i, g in ipairs(grupos) do
+        if i > 1 then table.insert(arriba, U.hueco_v_px(gap)) end
+        table.insert(arriba, g)
+    end
+    table.insert(abajo, 1, U.hueco_v_px(AIRE_FINAL))
     return P:componer(arriba, abajo)
 end
 

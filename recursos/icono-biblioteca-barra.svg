@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <title>Biblioteca</title>
   <g fill="none" stroke="#000" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">
-    <!-- Kindle: cuerpo y borde inferior de la pantalla -->
-    <rect x="9" y="5" width="30" height="38" ry="2"/>
-    <path d="M9 36h30"/>
+    <!-- Kindle: cuerpo y pantalla, con borde a los lados, arriba y más ancho abajo -->
+    <rect x="8" y="4" width="32" height="40" ry="3"/>
+    <rect x="12" y="8" width="24" height="28" ry="0.5"/>
     <!-- dos libros de pie, con una banda en el lomo -->
-    <path d="M15 36V20h5v16M20 36V14h5v22"/>
-    <path d="M15 24h5M20 18h5"/>
+    <path d="M16 36V21h5v15M21 36V16h5v20"/>
+    <path d="M16 25h5M21 20h5"/>
     <!-- un libro inclinado, apoyado en los otros -->
-    <rect x="29" y="21" width="5" height="15" transform="rotate(-16 29 36)"/>
+    <rect x="29" y="21" width="4.5" height="14" transform="rotate(-16 29 35)"/>
   </g>
 </svg>

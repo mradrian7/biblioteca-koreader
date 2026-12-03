@@ -589,12 +589,11 @@ WHERE p.start_time >= %d GROUP BY p.id_book ORDER BY 2 DESC LIMIT 1;]], inicio_a
 end
 
 --- Libros terminados: { anio = n este año, meses = {12 cuentas de este año},
---- anterior = n el año pasado, total = n, libros_anio, segundos_anio, paginas_anio,
---- subrayados_anio, libros_subrayados (con al menos un subrayado este año) }. La fecha es la del último cambio de estado
+--- anterior = n el año pasado, total = n, libros_anio, segundos_anio }. La fecha es la del último cambio de estado
 --- en KOReader («modified» del resumen); si falta, la última vez que se abrió.
 function D.terminados()
     local res = { anio = 0, anterior = 0, total = 0, meses = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        libros_anio = {}, segundos_anio = 0, paginas_anio = 0, subrayados_anio = 0, libros_subrayados = 0 }
+        libros_anio = {}, segundos_anio = 0 }
     local abierto_el = {}
     local conn = abrir_estadisticas()
     if conn then
@@ -603,25 +602,14 @@ function D.terminados()
             for i = 1, #f[1] do abierto_el[tostring(f[1][i])] = tonumber(f[2][i]) end
         end
         local enero = os.time({ year = tonumber(os.date("%Y")), month = 1, day = 1, hour = 0 })
-        local f_anio = consulta(conn, string.format(
-            "SELECT sum(duration), count(*) FROM page_stat_data WHERE start_time >= %d;", enero))
-        res.segundos_anio, res.paginas_anio = numero(f_anio, 1), numero(f_anio, 2)
+        res.segundos_anio = numero(consulta(conn, string.format(
+            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", enero)), 1)
         pcall(conn.close, conn)
     end
     local este = tonumber(os.date("%Y"))
     for _, l in ipairs(D.libros()) do
         if DocSettings:hasSidecarFile(l.ruta) then
             D.estado(l)
-            local subs = 0
-            for _, x in ipairs(D.subrayados(l)) do
-                if type(x.fecha) == "string" and tonumber(x.fecha:sub(1, 4)) == tonumber(os.date("%Y")) then
-                    subs = subs + 1
-                end
-            end
-            if subs > 0 then
-                res.subrayados_anio = res.subrayados_anio + subs
-                res.libros_subrayados = res.libros_subrayados + 1
-            end
             if l.estado == "terminado" then
                 res.total = res.total + 1
                 local anio, mes
@@ -644,6 +632,43 @@ function D.terminados()
     end
     -- Los más recientes primero.
     table.sort(res.libros_anio, function(a, b) return a.mes > b.mes end)
+    return res
+end
+
+--- Tiempo leído por semana en el año en curso (semanas de lunes a domingo):
+--- { semanas = { {seg, mes}, ... }, actual = índice de esta semana, mejor = segundos }.
+--- Cada semana cuenta para el mes de su jueves (la semana 1 es de enero aunque empiece
+--- en diciembre, y la última de diciembre aunque acabe en enero).
+function D.semanas_anio()
+    local res = { semanas = {}, actual = 1, mejor = 0 }
+    local anio = tonumber(os.date("%Y"))
+    local ene1 = os.time({ year = anio, month = 1, day = 1, hour = 12 })
+    local lunes0 = medianoche(ene1 - ((os.date("*t", ene1).wday + 5) % 7) * 86400)
+    local dic31 = os.time({ year = anio, month = 12, day = 31, hour = 12 })
+    local n = math.floor((dic31 - lunes0) / (7 * 86400)) + 1
+    -- +3600 s para que un cambio de horario no corra la fecha.
+    local indice = {}
+    for i = 0, n * 7 - 1 do indice[os.date("%Y-%m-%d", lunes0 + i * 86400 + 3600)] = math.floor(i / 7) + 1 end
+    for k = 1, n do
+        local jueves = lunes0 + ((k - 1) * 7 + 3) * 86400 + 3600
+        local mes = tonumber(os.date("%m", jueves))
+        if tonumber(os.date("%Y", jueves)) ~= anio then mes = (k == 1) and 1 or 12 end
+        res.semanas[k] = { seg = 0, mes = mes }
+    end
+    res.actual = indice[os.date("%Y-%m-%d")] or n
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    local filas = consulta(conn, string.format(
+        "SELECT date(start_time,'unixepoch','localtime'), sum(duration) FROM page_stat_data WHERE start_time >= %d GROUP BY 1;",
+        lunes0))
+    pcall(conn.close, conn)
+    if filas and filas[1] then
+        for i = 1, #filas[1] do
+            local k = indice[filas[1][i]]
+            if k then res.semanas[k].seg = res.semanas[k].seg + (tonumber(filas[2][i]) or 0) end
+        end
+    end
+    for _, x in ipairs(res.semanas) do res.mejor = math.max(res.mejor, x.seg) end
     return res
 end
 

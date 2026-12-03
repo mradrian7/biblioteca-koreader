@@ -587,17 +587,54 @@ local function bloque_actividad(P, est, det)
     })
 end
 
---- 4210 → «4.210».
-local function miles(n)
-    local t = tostring(math.floor(n or 0))
-    local r
-    repeat t, r = t:gsub("^(%d+)(%d%d%d)", "%1.%2") until r == 0
-    return t
+local MESES_LETRA = { "E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D" }
+
+--- Barras del tiempo leído por semana en el año, agrupadas por meses (más aire entre
+--- meses), con la inicial del mes debajo. Esta semana en negro; las que vienen, vacías.
+local function grafico_anio(sem, ancho, alto)
+    local n = #sem.semanas
+    local g, gm = U.px(2), U.px(8)
+    local bw = math.max(1, math.floor((ancho - (n - 12) * g - 11 * gm) / n))
+    -- Lo que sobra del redondeo se reparte en el aire entre meses, para llenar el ancho.
+    gm = math.max(gm, math.floor((ancho - n * bw - (n - 12) * g) / 11))
+    local maximo = math.max(sem.mejor, 1)
+    local mes_actual = tonumber(os.date("%m"))
+    local barras, pie = U.fila({}, "bottom"), U.fila({}, "top")
+    for m = 1, 12 do
+        local grupo = U.fila({}, "bottom")
+        local cuantas = 0
+        for k, x in ipairs(sem.semanas) do
+            if x.mes == m then
+                if cuantas > 0 then table.insert(grupo, U.hueco_h_px(g)) end
+                local barra
+                if k > sem.actual then
+                    barra = U.hueco_v_px(1)
+                elseif x.seg > 0 then
+                    barra = U.rect(bw, math.max(U.px(4), math.floor(alto * x.seg / maximo)),
+                        k == sem.actual and U.NEGRO or GRIS_BARRA, U.px(2))
+                else
+                    barra = U.rect(bw, U.px(3), U.GRIS_PISTA)
+                end
+                table.insert(grupo, U.caja({ ancho = bw, alto = alto, valinear = "bottom" }, barra))
+                cuantas = cuantas + 1
+            end
+        end
+        local gw = cuantas * bw + math.max(0, cuantas - 1) * g
+        if m > 1 then
+            table.insert(barras, U.hueco_h_px(gm))
+            table.insert(pie, U.hueco_h_px(gm))
+        end
+        table.insert(barras, grupo)
+        local color = (m > mes_actual) and U.GRIS_SOMBRA or (m == mes_actual and U.NEGRO or U.GRIS_TEXTO)
+        table.insert(pie, U.caja({ ancho = gw, alinear = "center" },
+            U.linea(MESES_LETRA[m], m == mes_actual and "sans_neg" or "sans", 20, { color = color })))
+    end
+    return U.columna({ barras, U.hueco_v(6), pie })
 end
 
 --- El año en dos mitades. A la izquierda, los terminados: la cifra con sus lomos en
---- una repisa al lado y la meta si hay. A la derecha, páginas y subrayados
---- del año, que se cuentan desde el 1 de enero (tocar los subrayados abre Notas).
+--- una repisa al lado y la meta si hay. A la derecha, el tiempo leído por semana en
+--- el año, agrupado por meses.
 local function bloque_terminados(P, t, con_portadas)
     local anio = tonumber(os.date("%Y"))
     local aire = U.px(24)
@@ -641,19 +678,15 @@ local function bloque_terminados(P, t, con_portadas)
     end
     local col_izq = U.tocable(U.caja({ ancho = w }, U.columna(izq)), function() P:elegir_meta() end)
 
-    -- Derecha: páginas y subrayados, una al lado de la otra.
-    local pags = t.paginas_anio or 0
-    local subs = t.subrayados_anio or 0
-    local nl = t.libros_subrayados or 0
-    local wa = math.floor((w2 - U.px(16)) / 2)
-    local col_der = U.fila({
-        cifra(wa, "Páginas", miles(pags), nil,
-            pags >= 450 and ("≈ " .. math.floor(pags / 300 + 0.5) .. " libros") or "este año"),
-        U.hueco_h(16),
-        U.tocable(cifra(w2 - U.px(16) - wa, "Subrayados", miles(subs), nil,
-            subs == 0 and "aún ninguno" or (nl == 1 and "de 1 libro" or ("de " .. nl .. " libros"))),
-            function() P:ir("notas") end),
-    }, "top")
+    -- Derecha: tiempo por semana en el año, agrupado por meses, a la altura del bloque
+    -- de la izquierda.
+    local sem = D.semanas_anio()
+    local cabeza = U.extremos(U.etiqueta("Por semana", nil, 26),
+        U.linea(sem.mejor > 0 and ("mejor: " .. corta(sem.mejor)) or " ", "sans", 26, { color = U.GRIS_TEXTO }),
+        w2, "bottom")
+    local letras = U.linea("E", "sans", 20):getSize().h
+    local alto_graf = math.max(U.px(60), col_izq:getSize().h - cabeza:getSize().h - U.px(12) - U.px(6) - letras)
+    local col_der = U.columna({ cabeza, U.hueco_v(12), grafico_anio(sem, w2, alto_graf) })
 
     local alto = math.max(col_izq:getSize().h, col_der:getSize().h)
     return U.fila({

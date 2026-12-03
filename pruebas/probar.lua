@@ -557,7 +557,7 @@ do
     P:est_de("inicio").pagina = 2; P:construir()
     local t2 = textos()
     for _, esperado in ipairs({ "HOY", "RACHA", "ESTA SEMANA", "ESTE MES", "RITMO", "ESTE AÑO", "TU SEMANA", "ACTIVIDAD",
-        "TERMINADOS EN " .. os.date("%Y"), "PÁGINAS", "SUBRAYADOS", "sobre todo los jueves por la noche", "50 min/sesión" }) do
+        "TERMINADOS EN " .. os.date("%Y"), "POR SEMANA", "sobre todo los jueves por la noche", "50 min/sesión" }) do
         if not t2:find(esperado, 1, true) then fallo("inicio 2 sin «" .. esperado .. "»") end
     end
     local det = D.lectura_detalle()

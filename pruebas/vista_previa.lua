@@ -121,6 +121,20 @@ function TB:paintTo(_, x, y)
     end
 end
 
+-- Un año de lecturas de muestra (determinista): unos días sí y otros no, con altibajos.
+do
+    local fechas, segs = {}, {}
+    local hoy0 = os.time() - os.time() % 86400
+    for i = 0, 340 do
+        local v = (i * 37 + (i % 7) * 11) % 100
+        if v < 55 then
+            table.insert(fechas, os.date("%Y-%m-%d", os.time() - i * 86400))
+            table.insert(segs, 600 + ((i * 53) % 60) * 90 + (i < 120 and 1800 or 0))
+        end
+    end
+    LECTURA_DIAS = { fechas, segs }
+end
+
 -- Texto girado de los lomos: en SVG, rotate(90) deja la parte alta de las letras a la derecha.
 local U = require("bib_ui")
 function U.texto_vertical(_, tw, x, y)

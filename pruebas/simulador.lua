@@ -234,6 +234,8 @@ P["lua-ljsqlite3/init"] = function()
                     return { { 20000 }, { 300 } }
                 elseif sql:match("SELECT sum%(duration%) FROM page_stat_data WHERE") then
                     return { { 2400 } }
+                elseif sql:match("GROUP BY 1") and LECTURA_DIAS then
+                    return LECTURA_DIAS
                 elseif sql:match("GROUP BY 1") then
                     return { { os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400) }, { 3600, 1800 } }
                 elseif sql:match("DISTINCT") then

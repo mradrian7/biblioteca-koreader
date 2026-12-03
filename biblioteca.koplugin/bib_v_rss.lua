@@ -1,6 +1,7 @@
 --[[
 RSS: noticias descargadas por el plugin «News downloader» de KOReader.
-Arriba, botones para filtrar por categoría (campo `categoria` de cada fuente).
+Arriba, botones para filtrar por categoría (campo `categoria` de cada fuente)
+y un desplegable para filtrar por fuente (solo las de la categoría elegida).
 Las fuentes se configuran con «Fuentes» (la lista de feeds de KOReader) y
 «Actualizar» descarga lo nuevo (necesita wifi). Cada noticia es un EPUB;
 tocarla la abre en KOReader.
@@ -15,13 +16,40 @@ local POR_PAGINA = 6
 local POR_PAGINA_CON_CATEGORIAS = 5
 
 --- Noticias de la categoría elegida (todas si no hay categoría).
-local function filtradas(e)
+local function de_categoria(e)
     local todas = D.rss_noticias()
     if not (e and e.categoria) then return todas end
     local res = {}
     for _, n in ipairs(todas) do
         if n.categoria == e.categoria then table.insert(res, n) end
     end
+    return res
+end
+
+--- Noticias de la categoría y de la fuente elegidas.
+local function filtradas(e)
+    local lista = de_categoria(e)
+    if not (e and e.fuente) then return lista end
+    local res = {}
+    for _, n in ipairs(lista) do
+        if n.fuente == e.fuente then table.insert(res, n) end
+    end
+    return res
+end
+
+--- Fuentes con noticias en la categoría elegida: { { nombre, cantidad } }, por nombre.
+local function fuentes_de(e)
+    local cuenta, lista = {}, {}
+    for _, n in ipairs(de_categoria(e)) do
+        if not cuenta[n.fuente] then
+            cuenta[n.fuente] = 0
+            table.insert(lista, n.fuente)
+        end
+        cuenta[n.fuente] = cuenta[n.fuente] + 1
+    end
+    table.sort(lista, function(a, b) return a:lower() < b:lower() end)
+    local res = {}
+    for _, f in ipairs(lista) do table.insert(res, { nombre = f, cantidad = cuenta[f] }) end
     return res
 end
 
@@ -35,19 +63,44 @@ function V.paginas(P, e)
     return math.max(1, math.ceil(#filtradas(e) / por_pagina(P)))
 end
 
---- Botones de categoría; pasan a una segunda línea si no caben.
+--- Desplegable de fuentes: «Todas las fuentes ▾» o el nombre de la elegida.
+local function boton_fuente(P, e)
+    return U.boton(e.fuente or "Todas las fuentes", function()
+        local opciones = { { texto = "Todas las fuentes", marcada = e.fuente == nil, accion = function()
+            e.fuente, e.pagina = nil, 1
+            P:reconstruir("ui")
+        end } }
+        for _, f in ipairs(fuentes_de(e)) do
+            table.insert(opciones, { texto = f.nombre .. " (" .. f.cantidad .. ")", marcada = e.fuente == f.nombre,
+                accion = function()
+                    e.fuente, e.pagina = f.nombre, 1
+                    P:reconstruir("ui")
+                end })
+        end
+        P:elegir(e.categoria and ("Fuentes de " .. e.categoria) or "Fuentes", opciones)
+    end, { negro = e.fuente ~= nil, alto = 64, tam = 26, relleno_h = 22, icono = "abajo", lado_icono = 22 })
+end
+
+--- Botones de categoría y desplegable de fuente; pasan a una segunda línea si no caben.
 local function categorias(P, e, cats)
-    local opciones = { { texto = "Todas", valor = nil } }
-    for _, c in ipairs(cats) do table.insert(opciones, { texto = c, valor = c }) end
+    local opciones = {}
+    if #cats > 0 then
+        table.insert(opciones, { texto = "Todas", valor = nil })
+        for _, c in ipairs(cats) do table.insert(opciones, { texto = c, valor = c }) end
+    end
     local filas, actual, ancho = {}, {}, 0
     local hueco = U.px(12)
+    local botones = {}
     for _, o in ipairs(opciones) do
         local activa = e.categoria == o.valor
-        local b = U.boton(o.texto, function()
+        table.insert(botones, U.boton(o.texto, function()
             e.categoria = o.valor
             e.pagina = 1
             P:reconstruir("ui")
-        end, { negro = activa, alto = 64, tam = 26, relleno_h = 22 })
+        end, { negro = activa, alto = 64, tam = 26, relleno_h = 22 }))
+    end
+    table.insert(botones, boton_fuente(P, e))
+    for _, b in ipairs(botones) do
         local w = b:getSize().w
         if #actual > 0 and ancho + hueco + w > P.CW then
             table.insert(filas, U.fila(actual))
@@ -153,6 +206,11 @@ function V.construir(P, e)
         for _, c in ipairs(cats) do if c == e.categoria then existe = true end end
         if not existe then e.categoria = nil end
     end
+    if e.fuente then
+        local existe = false
+        for _, f in ipairs(fuentes_de(e)) do if f.nombre == e.fuente then existe = true end end
+        if not existe then e.fuente = nil end
+    end
     local noticias = filtradas(e)
     local fuentes = D.rss_fuentes()
 
@@ -162,7 +220,7 @@ function V.construir(P, e)
     local datos = {}
     if fuentes then table.insert(datos, fuentes .. (fuentes == 1 and " fuente" or " fuentes")) end
     table.insert(datos, #noticias .. (#noticias == 1 and " noticia" or " noticias")
-        .. (e.categoria and (" en " .. e.categoria) or ""))
+        .. ((e.fuente or e.categoria) and (" en " .. (e.fuente or e.categoria)) or ""))
     if noticias[1] then table.insert(datos, "última " .. D.hace(noticias[1].fecha)) end
 
     local arriba = {
@@ -173,12 +231,12 @@ function V.construir(P, e)
         linea_datos(P, datos),
     }
     local i_datos = #arriba
-    if #cats > 0 then table.insert(arriba, categorias(P, e, cats)) end
+    if #cats > 0 or #D.rss_noticias() > 0 then table.insert(arriba, categorias(P, e, cats)) end
     local abajo = {}
 
-    if #noticias == 0 and e.categoria then
+    if #noticias == 0 and (e.categoria or e.fuente) then
         table.insert(arriba, U.hueco_v(40))
-        table.insert(arriba, U.parrafo("No hay noticias de " .. e.categoria .. ".", "serif_neg", 44, P.CW))
+        table.insert(arriba, U.parrafo("No hay noticias de " .. (e.fuente or e.categoria) .. ".", "serif_neg", 44, P.CW))
         table.insert(arriba, U.hueco_v(20))
         table.insert(arriba, U.parrafo("Toca «Actualizar» con el wifi encendido para descargar lo nuevo.",
             "sans", 30, P.CW, { color = U.GRIS_TEXTO }))

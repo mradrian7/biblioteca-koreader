@@ -180,6 +180,25 @@ do
     probar_vista("rss", { pagina = 1, categoria = "Venezuela" }, "RSS categorías: Venezuela")
     probar_vista("rss", { pagina = 1, categoria = "Economía" }, "RSS categoría vacía")
     probar_vista("rss", { pagina = 1, categoria = "Borrada" }, "RSS categoría que ya no existe")
+    probar_vista("rss", { pagina = 1, fuente = "El Pitazo" }, "RSS fuente: El Pitazo")
+    probar_vista("rss", { pagina = 1, categoria = "Venezuela", fuente = "El Pitazo" }, "RSS categoría + fuente")
+    probar_vista("rss", { pagina = 1, categoria = "Mundo", fuente = "El Pitazo" }, "RSS fuente que no es de la categoría")
+    probar_vista("rss", { pagina = 1, fuente = "Ya no existe" }, "RSS fuente que ya no existe")
+    -- (probar_vista toca todos los botones, que cambian el estado: aquí se mira sin tocar)
+    for _, caso in ipairs({ { "Mundo", "El Pitazo" }, { nil, "Ya no existe" } }) do
+        local e = P:est_de("rss")
+        e.pagina, e.categoria, e.fuente = 1, caso[1], caso[2]
+        P.vista = "rss"
+        P:construir()
+        if e.fuente ~= nil then fallo("la fuente «" .. caso[2] .. "» debía quitarse") end
+    end
+    do
+        local e = P:est_de("rss")
+        e.pagina, e.categoria, e.fuente = 1, nil, "El Pitazo"
+        P:construir()
+        if e.fuente ~= "El Pitazo" then fallo("la fuente El Pitazo no debía quitarse") end
+        e.fuente = nil
+    end
     -- titulares reales de dos líneas: no debe pasarse de alto
     for i = 1, 12 do
         AGREGAR_ARCHIVO(string.format("/datos/news/Fuente 1/26-11-%02d_08-%02d_Zelenski felicitó a Feijóo por su victoria electoral en España y acordaron reunirse próximamente %d.epub", 10 + i, i, i), 1000, ahora)

@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-02
+- Ícono pequeño para la barra de menú de KOReader: `recursos/icono-biblioteca-barra.svg` (48×48, trazo de 2 px, mismo estilo que los íconos «mdlight» de KOReader): Kindle más ancho con el borde inferior marcado, dos libros de pie y uno inclinado. Mariano pidió algo menos cargado que el primero y que encaje junto a la lupa.
 - Ícono del plugin: `recursos/icono-biblioteca.svg` (512×512, trazo negro): un Kindle con la barra de estado, una estantería de tres libros y uno inclinado, y la barra de progreso de lectura. Inspirado en un ícono de monitor con libros que trajo Mariano; dibujado de cero.
 - Barra de estado con más aire: 10 px arriba, 34 de barra y 24 de separación hasta la vista (antes 6 + 38, pegada a los botones). Ninguna vista se pasa de alto en el simulador.
 - Frases más al azar (Mariano seguía viendo las mismas): ya no es una por día. Cambia cada vez que se abre la Biblioteca (al iniciar KOReader o al cerrar un libro, no al volver de una noticia), al despertar el Kindle y al tocarla. Recorre todas en orden barajado sin repetir y luego baraja otra vuelta; posición y semilla se guardan en los ajustes de KOReader (`biblioteca_frase_pos`, `biblioteca_frase_semilla`), así que no se repiten al apagar.

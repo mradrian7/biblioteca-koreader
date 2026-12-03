@@ -427,6 +427,27 @@ do
     if not okl then fallo("borrar noticias viejas: " .. tostring(errl)) end
 end
 
+-- Frases: cambian al abrir y al tocar, sin repetir hasta pasar por todas
+do
+    local F = require("bib_frases")
+    local n = #F.LISTA
+    G_reader_settings:saveSetting("biblioteca_frase_pos", 0) -- inicio de una vuelta
+    local vistas, primera = {}, F.del_dia().texto
+    for _ = 1, n do
+        local t = F.del_dia().texto
+        if vistas[t] then fallo("frase repetida antes de pasar por todas: " .. t) end
+        vistas[t] = true
+        F.siguiente()
+    end
+    local antes = F.del_dia().texto
+    Pantalla.regreso = nil
+    local P2 = require("bib_pantalla"):new{ ui = P.ui }
+    if F.del_dia().texto == antes then fallo("la frase no cambió al abrir la Biblioteca") end
+    P2:onCloseWidget()
+    Pantalla.instancia = P
+    print("ok  frases: " .. n .. " sin repetir; cambia al abrir (primera: " .. primera:sub(1, 30) .. "…)")
+end
+
 -- Barra de estado y modo avión ------------------------------------------------------
 do
     local function textos_barra()

@@ -3,8 +3,8 @@ Frases del día. Lista corta de citas con su autor y obra.
 Se pueden añadir frases propias en /mnt/us/frases.txt, una por línea:
     La frase — Autor
 Las líneas que empiezan con # se ignoran. Con 10 frases propias o más,
-la lista de abajo deja de usarse. El orden es al azar: una frase fija por
-día y, al tocarla, otra al azar sin repetir hasta pasar por todas.
+la lista de abajo deja de usarse. El orden es al azar: cambia cada vez que se
+abre la Biblioteca y al tocarla, sin repetir hasta pasar por todas.
 ]]
 
 local F = {}
@@ -65,19 +65,41 @@ local function propias()
     return res
 end
 
---- Frase del día: { texto, autor }. `salto` avanza a la siguiente (al tocar).
-function F.del_dia(salto)
-    -- Con 10 frases propias o más, se usan solo esas; si no, se suman a la lista.
+--- Todas las frases que tocan: las propias y, si son menos de 10, también la lista de arriba.
+local function todas_las_frases()
     local todas = {}
     local mias = propias()
     for _, p in ipairs(mias) do table.insert(todas, p) end
     if #mias < F.MINIMO_PROPIAS then
         for _, p in ipairs(F.LISTA) do table.insert(todas, p) end
     end
-    local dia = tonumber(os.date("%j")) + 366 * tonumber(os.date("%Y"))
-    local orden = F.barajar(#todas, dia)
-    local i = orden[((salto or 0) % #todas) + 1]
+    return todas
+end
+
+--- Frase actual: { texto, autor }. Cambia cada vez que se abre la Biblioteca
+--- (F.siguiente desde la pantalla) y al tocarla. Recorre todas en un orden al azar
+--- sin repetir; al terminar la vuelta, baraja otro orden. La posición se guarda en
+--- los ajustes de KOReader, así que no se repiten al apagar y prender.
+function F.del_dia()
+    local todas = todas_las_frases()
+    local n = #todas
+    if n == 0 then return { texto = "", autor = nil } end
+    local pos = G_reader_settings:readSetting("biblioteca_frase_pos") or 0
+    local semilla = G_reader_settings:readSetting("biblioteca_frase_semilla")
+    if not semilla then
+        semilla = os.time() % 1000003
+        G_reader_settings:saveSetting("biblioteca_frase_semilla", semilla)
+    end
+    local ronda = math.floor(pos / n)
+    local orden = F.barajar(n, semilla + ronda * 7919)
+    local i = orden[(pos % n) + 1]
     return { texto = todas[i][1], autor = todas[i][2] }
+end
+
+--- Pasa a la siguiente frase (al abrir la Biblioteca y al tocar la frase).
+function F.siguiente()
+    local pos = G_reader_settings:readSetting("biblioteca_frase_pos") or 0
+    G_reader_settings:saveSetting("biblioteca_frase_pos", pos + 1)
 end
 
 --- Orden al azar de 1..n, distinto cada día pero fijo durante el día (así la frase

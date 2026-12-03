@@ -23,7 +23,7 @@ Todo está en Herramientas → Biblioteca:
 - días que se guardan las noticias del RSS (3 por defecto);
 - conexión con Notion.
 
-Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`. Con 10 frases o más, la Biblioteca usa solo ese archivo. El orden es al azar: una frase fija cada día y, al tocarla, otra sin repetir hasta pasar por todas.
+Para añadir frases propias, crea `/mnt/us/frases.txt` con una frase por línea: `La frase — Autor`. Con 10 frases o más, la Biblioteca usa solo ese archivo. El orden es al azar: cambia cada vez que abres la Biblioteca, al despertar el Kindle y al tocarla, sin repetir hasta pasar por todas.
 
 Para salir, toca el botón ☰ (arriba a la derecha en Inicio, Libros, Prensa y Notas). Abre un menú con Explorador de archivos, Historial, Menú de KOReader y Cerrar KOReader.
 

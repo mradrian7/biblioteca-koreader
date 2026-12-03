@@ -47,15 +47,18 @@ function Pantalla:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = self.W, h = self.H }
     self.M = U.px(48)
     self.CW = self.W - 2 * self.M
-    self.PAD_T = U.px(44)  -- incluye la barra de estado (hora, batería, wifi, día)
-    self.BARRA_T = U.px(6) -- margen sobre la barra
-    self.BARRA_H = self.PAD_T - self.BARRA_T
+    -- Arriba: margen, barra de estado (día, wifi, batería, hora) y aire hasta la vista.
+    self.BARRA_T = U.px(10)
+    self.BARRA_H = U.px(34)
+    self.BARRA_AIRE = U.px(24)
+    self.PAD_T = self.BARRA_T + self.BARRA_H + self.BARRA_AIRE
     self.PAD_B = U.px(28)
     self.vista = self.vista or "inicio"
     self.est = {}          -- estado de cada vista: est.libros.pagina, etc.
     self.pila = {}         -- vistas anteriores para «volver»
     self._pedidas = {}     -- portadas ya pedidas al caché
     -- Al volver de una noticia, se abre en la misma vista (RSS, categoría y página).
+    local volviendo = Pantalla.regreso ~= nil
     if Pantalla.regreso then
         local r = Pantalla.regreso
         Pantalla.regreso = nil
@@ -71,6 +74,9 @@ function Pantalla:init()
     end
     D.olvidar()
     Pantalla.instancia = self
+    -- Frase del día nueva cada vez que se abre (al iniciar KOReader o al cerrar un libro),
+    -- pero no al volver de una noticia del RSS.
+    if not volviendo then pcall(function() require("bib_frases").siguiente() end) end
     self:construir()
     self:programar_reloj()
 end
@@ -105,7 +111,7 @@ function Pantalla:construir()
     self[1] = U.caja({
         ancho = self.W, alto = self.H, fondo = U.BLANCO,
         relleno = { self.BARRA_T, self.M, self.PAD_B, self.M },
-    }, U.columna({ self._barra, contenido }))
+    }, U.columna({ self._barra, U.hueco_v_px(self.BARRA_AIRE), contenido }))
     self:pedir_portadas()
 end
 
@@ -525,6 +531,7 @@ end
 
 function Pantalla:onResume()
     D.olvidar()
+    pcall(function() require("bib_frases").siguiente() end) -- frase nueva al despertar
     self:reconstruir("full")
     self:programar_reloj()
 end

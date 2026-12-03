@@ -124,7 +124,7 @@ local function modulo_frase(P, e, ancho, alto)
     local rel = U.px(28)
     local iw = ancho - 2 * rel - 2 * U.px(3)
     local arriba = U.etiqueta("Frase del día")
-    local frase = require("bib_frases").del_dia(e.frase_salto)
+    local frase = require("bib_frases").del_dia()
     local autor = frase.autor and U.parrafo(frase.autor, "sans", 26, iw, { color = U.GRIS_TEXTO, lineas_max = 2 })
         or U.hueco_v(0)
     local disponible = alto - 2 * rel - 2 * U.px(3) - arriba:getSize().h - autor:getSize().h - U.px(16 + 14)
@@ -133,13 +133,13 @@ local function modulo_frase(P, e, ancho, alto)
     local lineas = math.max(1, math.floor(disponible / (U.px(tam) * 1.25)))
     local cita = U.parrafo("«" .. frase.texto .. "»", "serif_ita", tam, iw, { lineas_max = lineas, interlineado = 0.2 })
     local libre = alto - 2 * rel - 2 * U.px(3) - arriba:getSize().h - cita:getSize().h - autor:getSize().h - U.px(14)
-    -- Tocar muestra otra frase; al día siguiente vuelve a la del día.
+    -- Tocar muestra otra frase (y al abrir la Biblioteca también cambia).
     return U.tocable(P:modulo(ancho, alto, U.columna({
         arriba,
         U.hueco_v_px(math.floor(libre / 2)),
         cita, U.hueco_v(14), autor,
     })), function()
-        e.frase_salto = (e.frase_salto or 0) + 1
+        require("bib_frases").siguiente()
         P:reconstruir("ui")
     end)
 end

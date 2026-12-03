@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Biblioteca para KOReader</title>
+  <g fill="none" stroke="#222" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Kindle: cuerpo, pantalla y borde inferior más ancho -->
+    <rect x="116" y="24" width="280" height="464" rx="36" stroke-width="14"/>
+    <rect x="146" y="58" width="220" height="352" rx="8" stroke-width="12"/>
+    <g stroke-width="9">
+      <!-- barra de estado: día a la izquierda, hora a la derecha -->
+      <path d="M170 86h40M318 86h24"/>
+      <!-- tres libros de pie -->
+      <path d="M170 290V148h36v142M206 290V128h36v162M242 290V160h34v130"/>
+      <!-- bandas de los lomos -->
+      <path d="M170 172h36M170 186h36M170 258h36M170 272h36"/>
+      <path d="M206 152h36M206 166h36M206 262h36"/>
+      <path d="M242 182h34M242 268h34"/>
+      <!-- libro inclinado, apoyado en la pila -->
+      <g transform="rotate(-20 348 290)">
+        <rect x="318" y="164" width="30" height="126" rx="2"/>
+        <path d="M318 186h30M318 268h30"/>
+      </g>
+      <!-- estante -->
+      <path d="M162 294h188"/>
+      <!-- progreso de lectura -->
+      <rect x="170" y="336" width="172" height="20" rx="10"/>
+    </g>
+  </g>
+  <rect x="176" y="342" width="78" height="8" rx="4" fill="#222"/>
+</svg>

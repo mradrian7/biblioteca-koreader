@@ -266,7 +266,7 @@ local function modulo_sorpresa(P, e, ancho, alto)
         { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), abrir, ficha)
     local tw = iw - pw - sombra - U.px(18)
     local textos = U.tocable(U.columna({
-        U.parrafo(libro.titulo, "serif_neg", 30, tw, { lineas_max = 4, interlineado = 0.04 }),
+        U.parrafo(libro.titulo, "serif_neg", 28, tw, { lineas_max = 3, interlineado = 0.04 }),
         U.hueco_v(6),
         U.parrafo(libro.autor or "", "sans", 26, tw, { lineas_max = 2, color = U.GRIS_TEXTO }),
     }), abrir, ficha)
@@ -302,18 +302,18 @@ local function pagina1(P, e)
         table.insert(arriba, abiertos)
         table.insert(arriba, U.hueco_v(26))
     end
-    -- Abajo, dos columnas del mismo alto: recién agregados (izquierda) y Sorpréndeme.
+    -- Abajo, dos columnas: recién agregados (izquierda, más ancha) y Sorpréndeme, más chico.
     local alto_util = P.H - P.PAD_T - P.PAD_B
     local usado = U.px(16)
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
     for _, w in ipairs(abajo) do usado = usado + w:getSize().h end
     local alto = math.max(U.px(270), math.min(U.px(400), alto_util - usado))
     local sep = U.px(28)
-    local ancho_sor = math.floor((P.CW - sep) * 0.48)
+    local ancho_sor = math.floor((P.CW - sep) * 0.38) -- Sorpréndeme, más chico que la lista
     local ancho_rec = P.CW - sep - ancho_sor
     table.insert(arriba, U.fila({
         recien_agregados(P, ancho_rec, alto), U.hueco_h_px(sep),
-        modulo_sorpresa(P, e, ancho_sor, alto),
+        modulo_sorpresa(P, e, ancho_sor, math.min(alto, U.px(290))),
     }, "top"))
     return P:componer(arriba, abajo)
 end

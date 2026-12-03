@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-02
+- Sorpréndeme más chico, a pedido de Mariano: 38 % del ancho (antes 48 %) y hasta 290 px de alto; título en 28 px.
 - Sorpréndeme más sobrio, a pedido de Mariano («sin tanta prioridad al dado»): sin la frase de juego ni el género; portada, título y autor, y el dado pequeño (52 px, zona táctil de 84) en la esquina de abajo a la derecha del recuadro.
 - Inicio reordenado otra vez a pedido de Mariano: frase del día bajo el saludo y más grande (38/33 px); seguir leyendo (portada 230 px); «También estás leyendo» en fila con más peso (portadas de 132 px, título 28); abajo dos columnas: recién agregados en lista (izquierda) y Sorpréndeme con dado en recuadro (derecha). Mariano dijo que había letras que no se leían: todo el inicio (páginas 1 y 2) pasa a mínimo 26 px; en «Momento del día» la columna de nombres se mide para que «Madrugada» no pise la barra.
 - Inicio reordenado a pedido de Mariano: seguir leyendo; dos columnas con «También estás leyendo» en vertical (izquierda) y recién agregados como lista discreta (derecha, separados por una raya gris); frase del día; y Sorpréndeme a todo el ancho y más lúdico (dado dibujado con caras de 1 a 6 que se tira tocándolo, frase de juego según la cara, «más opciones ›»). Portada de seguir leyendo 290 → 255 px para que quepan 3 libros en curso sin pasarse de alto. Vista previa con 3 libros en curso.

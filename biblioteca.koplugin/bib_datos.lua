@@ -31,8 +31,17 @@ function D.raiz()
     return G_reader_settings:readSetting("home_dir") or require("apps/filemanager/filemanagerutil").getDefaultDir()
 end
 
+--- Saca autor y título del nombre del archivo.
+--- Normal: «Autor - Título.epub». Exportado de Calibre: «Título - Autor (58).epub»
+--- (el número final es el id de Calibre; se quita y se invierte el orden).
 local function autor_y_titulo(nombre)
     local base = nombre:gsub("%.[^.]+$", "")
+    local sin_id = base:match("^(.-)%s*%(%d+%)$")
+    if sin_id then
+        local titulo, autor = sin_id:match("^(.-) %- (.+)$")
+        if titulo and autor then return autor, titulo end
+        base = sin_id
+    end
     local autor, titulo = base:match("^(.-) %- (.+)$")
     if autor and titulo then return autor, titulo end
     return nil, base

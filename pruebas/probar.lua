@@ -22,6 +22,7 @@ for i = 1, 30 do table.insert(libros, { "Novela y cuento/Autor " .. i .. " - Nov
 for i, l in ipairs(libros) do
     AGREGAR_ARCHIVO("/mnt/us/Libros/" .. l[1], l[2], ahora - i * 86400)
 end
+AGREGAR_ARCHIVO("/ajustes/statistics.sqlite3", 1000, ahora) -- estadísticas de KOReader (simuladas)
 -- archivos que no son libros y carpetas .sdr
 AGREGAR_ARCHIVO("/mnt/us/Libros/Novela y cuento/notas.txt", 10, ahora)
 AGREGAR_ARCHIVO("/mnt/us/Libros/Ciencia ficción/Orson Scott Card/Orson Scott Card - El juego de Ender.sdr/metadata.epub.lua", 10, ahora)
@@ -46,7 +47,7 @@ SIDECARS[ender] = { percent_finished = 0.41, summary = { status = "reading", rat
     annotations = anotaciones(2) }
 SIDECARS[camino] = { percent_finished = 0.64, summary = { status = "reading" }, doc_pages = 300,
     partial_md5_checksum = "def456", annotations = anotaciones(89) }
-SIDECARS[pentagon] = { percent_finished = 1, summary = { status = "complete", rating = 4 }, doc_pages = 797 }
+SIDECARS[pentagon] = { percent_finished = 1, summary = { status = "complete", rating = 4, modified = os.date("%Y-%m") .. "-01" }, doc_pages = 797 }
 
 HISTORIAL[1] = { file = ender, time = ahora - 3600 }
 HISTORIAL[2] = { file = camino, time = ahora - 2 * 86400 }
@@ -503,6 +504,49 @@ do
     P:modo_avion(false)
     if SIM_WIFI ~= "conectado" then fallo("quitar modo avión no encendió el wifi") end
     print("ok  modo avión: apagar y encender wifi")
+end
+
+-- Inicio rediseñado: datos de lectura, «Tu lectura», terminados y Prensa → RSS
+do
+    local D = require("bib_datos")
+    local function textos()
+        local t = {}
+        recorrer(P[1], function(w) if w.text then table.insert(t, w.text) end end)
+        return table.concat(t, " | ")
+    end
+    for i = #HISTORIAL, 1, -1 do HISTORIAL[i] = nil end
+    HISTORIAL[1] = { file = ender, time = os.time() - 3600 }
+    D.olvidar()
+    P.vista = "inicio"; P:est_de("inicio").pagina = 1; P:construir()
+    local t1 = textos()
+    for _, esperado in ipairs({ "HOY", "EN ESTE LIBRO", "RITMO", "RECIÉN AGREGADOS", "Sorpréndeme", "RSS" }) do
+        if not t1:find(esperado, 1, true) then fallo("inicio 1 sin «" .. esperado .. "»") end
+    end
+    if t1:find("FRASE DEL DÍA", 1, true) then fallo("inicio 1 todavía muestra el título «Frase del día»") end
+    if t1:find("El Periódico", 1, true) then fallo("inicio 1 todavía muestra El Periódico") end
+    if not t1:find("50 pág/h", 1, true) then fallo("ritmo del libro: se esperaban 50 pág/h en " .. t1) end
+    P:est_de("inicio").pagina = 2; P:construir()
+    local t2 = textos()
+    for _, esperado in ipairs({ "RACHA", "ESTA SEMANA", "ESTE MES", "POR DÍA DE LA SEMANA", "MOMENTO DEL DÍA",
+        "TERMINADOS EN " .. os.date("%Y"), "Lees más los jueves", "Sobre todo de noche", "sesión: 50 min", "Más leído: Ender's Game" }) do
+        if not t2:find(esperado, 1, true) then fallo("inicio 2 sin «" .. esperado .. "»") end
+    end
+    local det = D.lectura_detalle()
+    if math.floor(det.por_dia[4]) ~= 600 then fallo("promedio del jueves: " .. tostring(det.por_dia[4])) end
+    if det.franjas[2] ~= 1800 or det.franjas[4] ~= 6300 then fallo("franjas: " .. table.concat(det.franjas, ",")) end
+    local ter = D.terminados()
+    if ter.anio ~= 1 or ter.meses[tonumber(os.date("%m"))] ~= 1 then fallo("terminados: " .. ter.anio) end
+    -- Prensa abre el RSS
+    local prensa
+    for _, s in ipairs(require("bib_ui").SECCIONES) do if s.texto == "Prensa" then prensa = s.id end end
+    if prensa ~= "rss" then fallo("Prensa abre «" .. tostring(prensa) .. "», no el RSS") end
+    -- sin estadísticas de KOReader
+    FS.files["/ajustes/statistics.sqlite3"] = nil
+    D._ritmo = nil
+    probar_vista("inicio", { pagina = 1 }, "Inicio 1 sin estadísticas")
+    probar_vista("inicio", { pagina = 2 }, "Inicio 2 sin estadísticas")
+    AGREGAR_ARCHIVO("/ajustes/statistics.sqlite3", 1000, os.time())
+    print("ok  inicio: datos de lectura, estadísticas, terminados y Prensa")
 end
 
 print(string.format("\nPintadas: %d · libros abiertos en pruebas: %d · errores: %d", LLAMADAS.pintadas, #LLAMADAS.abiertos, errores))

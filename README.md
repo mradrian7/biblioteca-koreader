@@ -5,12 +5,12 @@ Plugin de KOReader con una pantalla de inicio propia, diseñada a tamaño real p
 ## Qué hace
 - **Barra de estado** (arriba, en todas las pantallas): el día a la izquierda y, a la derecha, wifi, batería y hora; se actualiza cada minuto. En el menú ☰ se pone o quita el **modo avión** (apaga o enciende el wifi).
 - **Inicio**, en 2 páginas que se pasan deslizando:
-  - Página 1: saludo con tu nombre, seguir leyendo, Sorpréndeme, frase del día (toca para ver otra) y dos tarjetas de noticias: El Periódico y RSS.
-  - Página 2: racha en cuadritos tipo GitHub (más oscuro = más tiempo leído), tiempo de la semana y recién agregados.
+  - Página 1: saludo con tu nombre; frase del día en una línea, sin caja (toca para ver otra); seguir leyendo con sus datos (hoy, tiempo con el libro, ritmo en páginas por hora y fecha estimada de fin, o lo que falta); recién agregados (4 portadas) con la ficha «Sorpréndeme» al final; y la tarjeta del RSS.
+  - Página 2 («Tu lectura»): racha en cuadritos tipo GitHub (más oscuro = más tiempo leído); cifras de racha (y la mejor del último año), esta semana, este mes y ritmo (con la sesión media); minutos promedio por día de la semana y reparto por momento del día (últimas 12 semanas); y libros terminados en el año, mes a mes, con el año anterior y el libro más leído del año. Todo sale de las estadísticas de lectura de KOReader (`statistics.sqlite3`); los terminados, del estado de cada libro y la fecha en que se marcó.
 - **Libros**: lista de 6 por página o mosaico de 3×2, con filtro por estado y género y 4 órdenes. Mantener pulsado un libro abre el menú de KOReader: estado, Reset, Collections, Delete, Remove from history, Show folder, información, portada, descripción y botones de otros plugins.
 - **Ficha del libro**: progreso, Continuar y sus subrayados.
 - **Sorpréndeme**: un libro al azar con filtros (sin empezar, ficción, corto, género) y el motivo de la elección.
-- **Prensa** (antes «Diario»): lee `/mnt/us/periodico/edicion.json`; el formato está en `periodico-ejemplo.json`. Tiene un botón «RSS ›».
+- **Prensa**: abre directamente el RSS. El Periódico (`bib_v_diario.lua`, lee `/mnt/us/periodico/edicion.json` con el formato de `periodico-ejemplo.json`) está oculto por ahora: no sale en Prensa ni en el inicio.
 - **RSS**: noticias descargadas por el plugin **News downloader** de KOReader, que viene incluido, en orden de fecha. «Fuentes» abre la lista de feeds de KOReader para añadir o quitar RSS; «Actualizar» descarga lo nuevo (necesita wifi). Cada noticia es un EPUB que se lee sin conexión. Arriba hay botones de categoría (Todas, Venezuela, Mundo…): salen del campo `categoria` de cada fuente en `feed_config.lua`, junto con `fuente` (nombre que se muestra) y `carpeta` (comienzo del nombre de la carpeta que crea News downloader, que es el título del canal RSS). Al final de esa fila, el desplegable «Todas las fuentes ▾» filtra por fuente: lista las fuentes de la categoría elegida con cuántas noticias tiene cada una. News downloader ignora esos campos y los conserva al editar las fuentes. Cada noticia muestra el día y la hora de publicación. News downloader no borra nada por su cuenta: al tocar «Actualizar», la Biblioteca borra las noticias de más de 3 días (por fecha de publicación; si no la trae, por fecha de descarga), con su progreso y su entrada del historial, y quita las carpetas de fuente que quedan vacías. Los días se cambian en Herramientas → Biblioteca → RSS (1, 2, 3, 7 o 14 días, o nunca). Al leerla, el botón «‹ RSS» (arriba a la izquierda) vuelve a la lista en la misma categoría y página.
 - **Notas**: libros con subrayados y envío a Notion (una página por libro).
 
@@ -39,6 +39,11 @@ Necesitas `luajit` y una copia de `koreader/frontend` (por ejemplo, un clon del 
 cd pruebas && luajit probar.lua ../biblioteca.koplugin <ruta>/koreader/frontend .
 ```
 La prueba arma y pinta todas las pantallas con datos falsos, toca cada botón y prueba el menú de pulsación larga.
+
+Para ver una vista previa aproximada (SVG) del inicio y de Prensa:
+```bash
+cd pruebas && luajit vista_previa.lua ../biblioteca.koplugin <ruta>/koreader/frontend . <carpeta de salida>
+```
 
 ## Estructura
 - `biblioteca.koplugin/`: el plugin.

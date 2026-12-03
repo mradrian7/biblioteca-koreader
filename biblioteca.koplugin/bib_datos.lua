@@ -137,6 +137,7 @@ function D.estado(libro)
             elseif resumen.status == "abandoned" then libro.estado = "abandonado"
             else libro.estado = "leyendo" end
             libro.estrellas = resumen.rating
+            libro.terminado_el = resumen.modified
             libro.paginas = ds:readSetting("doc_pages")
             libro.md5 = ds:readSetting("partial_md5_checksum")
             local props = ds:readSetting("doc_props") or {}
@@ -382,7 +383,7 @@ end
 function D.estadisticas(semanas)
     semanas = semanas or 22
     local res = { racha = 0, semana = 0, dias = { 0, 0, 0, 0, 0, 0, 0 }, hoy = 1, disponible = false,
-        mapa = {}, semanas = semanas, mapa_hoy = 1 }
+        mapa = {}, semanas = semanas, mapa_hoy = 1, mejor_racha = 0 }
     for i = 1, semanas * 7 do res.mapa[i] = 0 end
     local conn = abrir_estadisticas()
     if not conn then return res end
@@ -426,8 +427,148 @@ function D.estadisticas(semanas)
             res.racha = res.racha + 1
             t = t - 86400
         end
+        -- Mejor racha del último año: la tanda más larga de días seguidos con lectura.
+        local seguidos = 0
+        t = hoy0 - 400 * 86400 + 3600
+        for _ = 0, 400 do
+            if leidos[os.date("%Y-%m-%d", t)] then
+                seguidos = seguidos + 1
+                if seguidos > res.mejor_racha then res.mejor_racha = seguidos end
+            else
+                seguidos = 0
+            end
+            t = t + 86400
+        end
     end
     pcall(conn.close, conn)
+    return res
+end
+
+local function numero(filas, col)
+    if filas and filas[col or 1] and filas[col or 1][1] then return tonumber(filas[col or 1][1]) or 0 end
+    return 0
+end
+
+--- Lectura de un libro: { tiempo = segundos con el libro, ritmo = páginas por hora,
+--- hoy = segundos leídos hoy (todos los libros), termina = fecha estimada de fin }.
+--- Campos en nil si no hay datos.
+function D.libro_stats(libro)
+    local res = {}
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    D.estado(libro)
+    if libro.md5 and libro.md5:match("^%x+$") then
+        local f = consulta(conn, string.format(
+            "SELECT total_read_time, total_read_pages FROM book WHERE md5 = '%s' ORDER BY last_open DESC LIMIT 1;", libro.md5))
+        local t, p = numero(f, 1), numero(f, 2)
+        if t > 0 then res.tiempo = t end
+        if t >= 600 and p >= 10 then res.ritmo = p / t * 3600 end
+    end
+    local hoy0 = medianoche(os.time())
+    res.hoy = numero(consulta(conn, string.format(
+        "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", hoy0)))
+    -- Promedio diario de las últimas dos semanas, para estimar cuándo termina.
+    local quincena = numero(consulta(conn, string.format(
+        "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", hoy0 - 14 * 86400)))
+    pcall(conn.close, conn)
+    local restante = D.tiempo_restante(libro)
+    local diario = quincena / 14
+    if restante and diario >= 5 * 60 then
+        res.termina = os.time() + math.max(0, restante) / diario * 86400
+    end
+    return res
+end
+
+--- Estadísticas para «Tu lectura»:
+--- { mes = segundos este mes, paginas_mes, por_dia = promedio de segundos por día de la
+---   semana en las últimas 12 semanas (lunes primero), franjas = segundos en madrugada,
+---   mañana, tarde y noche, sesion = duración media de una sesión, ritmo = páginas por
+---   hora, top = { titulo, segundos } del libro más leído este año }
+function D.lectura_detalle()
+    local res = { mes = 0, paginas_mes = 0, por_dia = { 0, 0, 0, 0, 0, 0, 0 }, franjas = { 0, 0, 0, 0 } }
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    res.disponible = true
+    local hoy = os.date("*t")
+    local inicio_mes = os.time({ year = hoy.year, month = hoy.month, day = 1, hour = 0 })
+    local inicio_anio = os.time({ year = hoy.year, month = 1, day = 1, hour = 0 })
+    local desde = medianoche(os.time()) - 12 * 7 * 86400
+    local f = consulta(conn, string.format(
+        "SELECT sum(duration), count(*) FROM page_stat_data WHERE start_time >= %d;", inicio_mes))
+    res.mes, res.paginas_mes = numero(f, 1), numero(f, 2)
+    f = consulta(conn, string.format(
+        "SELECT strftime('%%w', start_time, 'unixepoch', 'localtime'), sum(duration) FROM page_stat_data WHERE start_time >= %d GROUP BY 1;", desde))
+    if f and f[1] then
+        for i = 1, #f[1] do
+            local w = tonumber(f[1][i]) -- 0 = domingo
+            if w then res.por_dia[(w + 6) % 7 + 1] = (tonumber(f[2][i]) or 0) / 12 end
+        end
+    end
+    f = consulta(conn, string.format(
+        "SELECT strftime('%%H', start_time, 'unixepoch', 'localtime'), sum(duration) FROM page_stat_data WHERE start_time >= %d GROUP BY 1;", desde))
+    if f and f[1] then
+        for i = 1, #f[1] do
+            local h = tonumber(f[1][i])
+            if h then
+                local k = (h < 6) and 1 or (h < 12 and 2 or (h < 19 and 3 or 4))
+                res.franjas[k] = res.franjas[k] + (tonumber(f[2][i]) or 0)
+            end
+        end
+    end
+    -- Sesiones: una pausa de más de 10 minutos empieza una sesión nueva.
+    f = consulta(conn, string.format([[
+SELECT sum(CASE WHEN pausa IS NULL OR pausa > 600 THEN 1 ELSE 0 END), sum(duration) FROM (
+  SELECT duration, start_time - LAG(start_time + duration) OVER (ORDER BY start_time) AS pausa
+  FROM page_stat_data WHERE start_time >= %d);]], desde))
+    local sesiones, total = numero(f, 1), numero(f, 2)
+    if sesiones > 0 then res.sesion = total / sesiones end
+    f = consulta(conn, string.format([[
+SELECT b.title, sum(p.duration) FROM page_stat_data p JOIN book b ON b.id = p.id_book
+WHERE p.start_time >= %d GROUP BY p.id_book ORDER BY 2 DESC LIMIT 1;]], inicio_anio))
+    if f and f[1] and f[1][1] then res.top = { titulo = tostring(f[1][1]), segundos = tonumber(f[2][1]) or 0 } end
+    pcall(conn.close, conn)
+    local spp = D.ritmo_general()
+    if spp and spp > 0 then res.ritmo = 3600 / spp end
+    return res
+end
+
+--- Libros terminados: { anio = n este año, meses = {12 cuentas de este año},
+--- anterior = n el año pasado, total = n }. La fecha es la del último cambio de estado
+--- en KOReader («modified» del resumen); si falta, la última vez que se abrió.
+function D.terminados()
+    local res = { anio = 0, anterior = 0, total = 0, meses = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } }
+    local abierto_el = {}
+    local conn = abrir_estadisticas()
+    if conn then
+        local f = consulta(conn, "SELECT md5, last_open FROM book;")
+        if f and f[1] then
+            for i = 1, #f[1] do abierto_el[tostring(f[1][i])] = tonumber(f[2][i]) end
+        end
+        pcall(conn.close, conn)
+    end
+    local este = tonumber(os.date("%Y"))
+    for _, l in ipairs(D.libros()) do
+        if DocSettings:hasSidecarFile(l.ruta) then
+            D.estado(l)
+            if l.estado == "terminado" then
+                res.total = res.total + 1
+                local anio, mes
+                if type(l.terminado_el) == "string" then
+                    anio, mes = l.terminado_el:match("^(%d%d%d%d)%-(%d%d)")
+                end
+                if not anio and l.md5 and abierto_el[l.md5] then
+                    anio, mes = os.date("%Y", abierto_el[l.md5]), os.date("%m", abierto_el[l.md5])
+                end
+                anio, mes = tonumber(anio), tonumber(mes)
+                if anio == este and mes then
+                    res.anio = res.anio + 1
+                    res.meses[mes] = res.meses[mes] + 1
+                elseif anio == este - 1 then
+                    res.anterior = res.anterior + 1
+                end
+            end
+        end
+    end
     return res
 end
 

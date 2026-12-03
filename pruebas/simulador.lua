@@ -210,7 +210,25 @@ P["lua-ljsqlite3/init"] = function()
     return { open = function()
         return {
             exec = function(_, sql)
-                if sql:match("GROUP BY 1") then
+                if SIN_ESTADISTICAS_NUEVAS then
+                    -- como si la base fuera vieja: las consultas nuevas no devuelven nada
+                    if sql:match("strftime") or sql:match("LAG%(") or sql:match("JOIN book") then return nil end
+                end
+                if sql:match("strftime%('%%w'") then
+                    return { { "1", "4", "6" }, { 3600, 7200, 600 } }
+                elseif sql:match("strftime%('%%H'") then
+                    return { { "07", "22", "23" }, { 1800, 5400, 900 } }
+                elseif sql:match("LAG%(") then
+                    return { { 12 }, { 36000 } }
+                elseif sql:match("JOIN book") then
+                    return { { "Ender's Game" }, { 18000 } }
+                elseif sql:match("SELECT md5, last_open") then
+                    return { { "abc123" }, { os.time() } }
+                elseif sql:match("SELECT sum%(duration%), count") then
+                    return { { 20000 }, { 300 } }
+                elseif sql:match("SELECT sum%(duration%) FROM page_stat_data WHERE") then
+                    return { { 2400 } }
+                elseif sql:match("GROUP BY 1") then
                     return { { os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400) }, { 3600, 1800 } }
                 elseif sql:match("DISTINCT") then
                     return { { os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400), os.date("%Y-%m-%d", os.time() - 2 * 86400) } }

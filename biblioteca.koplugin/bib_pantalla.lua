@@ -241,7 +241,7 @@ function Pantalla:ir(vista, params, sin_apilar)
         table.insert(self.pila, self.vista)
         if #self.pila > 20 then table.remove(self.pila, 1) end
     end
-    if vista == "inicio" or vista == "libros" or vista == "diario" or vista == "notas" then
+    if vista == "inicio" or vista == "libros" or vista == "diario" or vista == "rss" or vista == "notas" then
         self.pila = {} -- las secciones de la barra inferior no se apilan
     end
     if params then

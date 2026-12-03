@@ -224,7 +224,6 @@ function V.construir(P, e)
     if noticias[1] then table.insert(datos, "última " .. D.hace(noticias[1].fecha)) end
 
     local arriba = {
-        P:barra_volver("Volver"),
         U.extremos(U.linea("RSS", "serif_neg", 76), U.fila({ editar, U.hueco_h(14), actualizar }), P.CW),
         U.hueco_v(10),
         P:linea_doble(P.CW),
@@ -240,7 +239,7 @@ function V.construir(P, e)
         table.insert(arriba, U.hueco_v(20))
         table.insert(arriba, U.parrafo("Toca «Actualizar» con el wifi encendido para descargar lo nuevo.",
             "sans", 30, P.CW, { color = U.GRIS_TEXTO }))
-        table.insert(abajo, P:nav("diario"))
+        table.insert(abajo, P:nav("rss"))
         return P:componer(arriba, abajo)
     end
 
@@ -251,7 +250,7 @@ function V.construir(P, e)
         table.insert(arriba, U.parrafo(
             "Toca «Fuentes» para añadir los RSS que quieras (medios, blogs, boletines) y luego «Actualizar» con el wifi encendido. Cada noticia se guarda en el Kindle para leerla sin conexión.",
             "sans", 30, P.CW, { color = U.GRIS_TEXTO }))
-        table.insert(abajo, P:nav("diario"))
+        table.insert(abajo, P:nav("rss"))
         return P:componer(arriba, abajo)
     end
 
@@ -260,7 +259,7 @@ function V.construir(P, e)
     local alto_util = P.H - P.PAD_T - P.PAD_B
     local usado = 0
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
-    for _, w in ipairs({ P:nav("diario") }) do
+    for _, w in ipairs({ P:nav("rss") }) do
         usado = usado + w:getSize().h
     end
     local muestra = fila(P, { fuente = "Muestra", fecha = os.time(), publicada = true,
@@ -283,7 +282,7 @@ function V.construir(P, e)
     for i = desde, hasta do
         table.insert(arriba, fila(P, noticias[i], i == hasta))
     end
-    table.insert(abajo, P:nav("diario"))
+    table.insert(abajo, P:nav("rss"))
     return P:componer(arriba, abajo)
 end
 

@@ -217,7 +217,7 @@ LLAMADAS.ultimo = nil
 local okmenu, errmenu = pcall(P.mostrar_menu, P)
 if not okmenu then fallo("menú ☰: " .. tostring(errmenu)) end
 local dmenu = LLAMADAS.ultimo
-if not (dmenu and dmenu.buttons and #dmenu.buttons == 6) then fallo("menú ☰: se esperaban 6 opciones (con el PIN)")
+if not (dmenu and dmenu.buttons and #dmenu.buttons == 7) then fallo("menú ☰: se esperaban 7 opciones (con el PIN y la meta)")
 elseif not dmenu.buttons[2][1].text:match("modo avión") then fallo("menú ☰: falta el modo avión")
 else
     local antes = #PULSADOS
@@ -466,6 +466,14 @@ do
         probar_vista("filtro", {}, "Filtrar libros por " .. modo)
     end
     G_reader_settings:saveSetting("biblioteca_orden_generos", nil)
+    -- Las cantidades por género siguen al estado: suman lo mismo que el filtro.
+    for _, est in ipairs({ "nuevo", "leyendo", "terminado" }) do
+        local suma = 0
+        for _, g in ipairs(Dg.generos(est)) do suma = suma + g.cantidad end
+        local n = #Dg.filtrar({ estado = est })
+        if suma ~= n then fallo("géneros en «" .. est .. "» suman " .. suma .. ", el filtro da " .. n) end
+        probar_vista("filtro", { estado = est }, "Filtrar libros en " .. est .. " (" .. n .. ")")
+    end
     if Dg.clave_orden("Ética") ~= "etica" then fallo("clave_orden no quita tildes") end
     print("ok  Filtrar libros: sin barra; géneros por cantidad y por nombre")
 end
@@ -529,8 +537,8 @@ do
     if not t1:find("50 pág/h", 1, true) then fallo("ritmo del libro: se esperaban 50 pág/h en " .. t1) end
     P:est_de("inicio").pagina = 2; P:construir()
     local t2 = textos()
-    for _, esperado in ipairs({ "RACHA", "ESTA SEMANA", "ESTE MES", "POR DÍA DE LA SEMANA", "MOMENTO DEL DÍA",
-        "TERMINADOS EN " .. os.date("%Y"), "Lees más los jueves", "Sobre todo de noche", "sesión: 50 min", "Más leído: Ender's Game" }) do
+    for _, esperado in ipairs({ "RACHA", "ESTA SEMANA", "ESTE MES", "RITMO", "ACTIVIDAD", "TE QUEDA POR LEER",
+        "TU " .. os.date("%Y"), "sobre todo los jueves por la noche", "sesiones de 50 min" }) do
         if not t2:find(esperado, 1, true) then fallo("inicio 2 sin «" .. esperado .. "»") end
     end
     local det = D.lectura_detalle()

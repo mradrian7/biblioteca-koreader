@@ -2,6 +2,12 @@
 
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
+## 2026-12-03
+- «Tu lectura» rediseñada a pedido de Mariano (revisión con la guía de Apple y referencias de 21st.dev): sin módulos con borde; jerarquía con «Esta semana» en grande y comparación con la semana pasada; racha, mes y ritmo en una fila separada por rayas; calendario de actividad con cuadritos más grandes (26 px) y una frase; nuevo «Te queda por leer»; el año en pequeño con meta opcional (`biblioteca_meta_anual`, desde ☰ o tocando el bloque) y portaditas. Fuera los gráficos por día de la semana y momento del día («lo que menos me importa»): quedan en media frase. Datos nuevos: `D.en_curso`, `D.meta_anual`/`D.poner_meta_anual`, y `D.terminados` trae `libros_anio` y `segundos_anio`.
+- Barra de estado: la hora iba en negrita y la fecha y la batería no; ahora las tres en sans normal 24.
+- Barra inferior más delicada, a pedido de Mariano (referencia: barra de íconos de una app de móvil): solo íconos dibujados (casa, libro, periódico, lápiz), sin marco; la sección activa en una píldora negra con el ícono lleno en blanco y las demás en contorno gris. 76 px de alto (antes 96).
+- Filtrar libros: las cantidades por género siguen al estado elegido (sin empezar, leyendo, terminados); los géneros sin libros en ese estado quedan en gris con 0.
+
 ## 2026-12-02
 - Inicio: distribución revisada con la guía de diseño de Apple (jerarquía, agrupación por cercanía, ritmo constante), a pedido de Mariano. Saludo y frase forman un grupo; entre grupos, el mismo aire (20–40 px, se reparte lo que sobra) y 24 px antes de los puntos. Todas las secciones usan el mismo encabezado (etiqueta 26 px + enlace a la derecha); el de Sorpréndeme sale fuera del recuadro, a la altura del de recién agregados, y el recuadro termina a la misma altura que la lista. Textos de «También estás leyendo» alineados arriba. El título y autor de Sorpréndeme se recortan para no pisar el dado. Corregido: quedaba una `pagina1` vieja duplicada en el archivo que tapaba a la nueva.
 - Sorpréndeme más chico, a pedido de Mariano: 38 % del ancho (antes 48 %) y hasta 290 px de alto; título en 28 px.

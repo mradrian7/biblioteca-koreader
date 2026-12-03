@@ -152,7 +152,7 @@ function Pantalla:contenido_barra()
         table.insert(der, U.linea(nivel .. " %", "sans", tam))
     end
     sep()
-    table.insert(der, U.linea(D.hora(ahora), "sans_neg", tam))
+    table.insert(der, U.linea(D.hora(ahora), "sans", tam))
     return U.extremos(U.linea(D.fecha_larga(ahora, true), "sans", tam), U.fila(der, "center"), self.CW, "center")
 end
 
@@ -326,6 +326,7 @@ function Pantalla:mostrar_menu()
             table.insert(opciones, { texto = "Poner bloqueo con PIN", accion = function() self:poner_pin() end })
         end
     end
+    table.insert(opciones, { texto = "Meta de libros del año", accion = function() self:elegir_meta() end })
     if ui and ui.history and ui.history.onShowHist then
         table.insert(opciones, { texto = "Historial", accion = function() llamar(ui.history.onShowHist, ui.history) end })
     end
@@ -339,6 +340,25 @@ function Pantalla:mostrar_menu()
         end })
     end
     self:elegir("Biblioteca", opciones)
+end
+
+--- Meta de libros del año (se ve en «Tu lectura»).
+function Pantalla:elegir_meta()
+    local actual = D.meta_anual()
+    local opciones = {}
+    for _, n in ipairs({ 6, 12, 24, 36, 52 }) do
+        table.insert(opciones, { texto = n .. " libros", marcada = (actual == n), accion = function()
+            D.poner_meta_anual(n)
+            self:reconstruir("ui")
+        end })
+    end
+    if actual then
+        table.insert(opciones, { texto = "Quitar la meta", accion = function()
+            D.poner_meta_anual(nil)
+            self:reconstruir("ui")
+        end })
+    end
+    self:elegir("Meta de libros en " .. os.date("%Y"), opciones)
 end
 
 -- Bloqueo con PIN (bib_bloqueo) ---------------------------------------------------------

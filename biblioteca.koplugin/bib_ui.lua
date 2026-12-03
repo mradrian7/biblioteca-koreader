@@ -311,7 +311,7 @@ end
 
 -- Íconos dibujados con rectángulos (sin depender de archivos SVG) -----------
 
-local Icono = Widget:extend{ tipo = "buscar", lado = 36, color = nil, nivel = nil }
+local Icono = Widget:extend{ tipo = "buscar", lado = 36, color = nil, nivel = nil, lleno = false, fondo = nil }
 
 function Icono:getSize()
     -- la batería es más ancha que alta
@@ -450,11 +450,93 @@ function Icono:paintTo(bb, x, y)
             bb:paintRoundedRect(x + pos[1], y + pos[2], t, t, c, math.floor(t / 5))
             bb:paintRoundedRect(x + pos[1] + g, y + pos[2] + g, t - 2 * g, t - 2 * g, U.BLANCO, 0)
         end
+    elseif self.tipo == "casa" then
+        -- Casa: tejado y cuerpo; llena (activa) con la puerta recortada del fondo.
+        local fx = self.fondo or U.BLANCO
+        local ax, ay = x + math.floor(l / 2), y + math.floor(l * 0.1)
+        local bi, bd, by = x + math.floor(l * 0.1), x + l - math.floor(l * 0.1), y + math.floor(l * 0.5)
+        local ci, cd, cb = x + math.floor(l * 0.2), x + l - math.floor(l * 0.2), y + math.floor(l * 0.9)
+        local pi, pd, pa = x + math.floor(l * 0.41), x + l - math.floor(l * 0.41), y + math.floor(l * 0.64)
+        if self.lleno then
+            for fy = ay, by do
+                local t = (fy - ay) / math.max(1, by - ay)
+                local medio = math.floor((bd - bi) / 2 * t + 0.5)
+                bb:paintRect(ax - medio, fy, 2 * medio + 1, 1, c)
+            end
+            bb:paintRect(ci, by, cd - ci, cb - by, c)
+            bb:paintRoundedRect(pi, pa, pd - pi, cb - pa, fx, math.floor((pd - pi) / 3))
+            bb:paintRect(pi, cb - math.floor((pd - pi) / 3), pd - pi, math.floor((pd - pi) / 3), fx)
+        else
+            linea_gruesa(bb, bi, by, ax, ay, g, c)
+            linea_gruesa(bb, ax, ay, bd, by, g, c)
+            bb:paintRect(ci, by - g, g, cb - by + g, c)
+            bb:paintRect(cd - g, by - g, g, cb - by + g, c)
+            bb:paintRect(ci, cb - g, cd - ci, g, c)
+            bb:paintRect(pi, pa, g, cb - pa, c)
+            bb:paintRect(pd - g, pa, g, cb - pa, c)
+            bb:paintRect(pi, pa, pd - pi, g, c)
+        end
+    elseif self.tipo == "libro" then
+        -- Libro de pie: tapa con lomo a la izquierda y el canto de las páginas abajo.
+        local fx = self.fondo or U.BLANCO
+        local bx, by = x + math.floor(l * 0.2), y + math.floor(l * 0.08)
+        local w, h = l - 2 * math.floor(l * 0.2), l - 2 * math.floor(l * 0.08)
+        local r = math.floor(l / 9)
+        local pie = math.floor(l * 0.2)
+        if self.lleno then
+            bb:paintRoundedRect(bx, by, w, h, c, r)
+            bb:paintRect(bx + math.floor(w * 0.28), by + h - pie, w - math.floor(w * 0.28) - g, g, fx)
+            bb:paintRect(bx + math.floor(w * 0.28), by + g * 2, g, h - pie - g * 2, fx)
+        else
+            bb:paintRoundedRect(bx, by, w, h, c, r)
+            bb:paintRoundedRect(bx + g, by + g, w - 2 * g, h - 2 * g, fx, math.max(0, r - g))
+            bb:paintRect(bx, by + h - pie, w, g, c)
+            bb:paintRect(bx + math.floor(w * 0.28), by, g, h - pie, c)
+        end
+    elseif self.tipo == "prensa" then
+        -- Periódico: hoja con titular y renglones.
+        local fx = self.fondo or U.BLANCO
+        local bx, by = x + math.floor(l * 0.08), y + math.floor(l * 0.16)
+        local w, h = l - 2 * math.floor(l * 0.08), l - 2 * math.floor(l * 0.16)
+        local r = math.floor(l / 10)
+        local tinta = c
+        if self.lleno then
+            bb:paintRoundedRect(bx, by, w, h, c, r)
+            tinta = fx
+        else
+            bb:paintRoundedRect(bx, by, w, h, c, r)
+            bb:paintRoundedRect(bx + g, by + g, w - 2 * g, h - 2 * g, fx, math.max(0, r - g))
+        end
+        local ix, iw = bx + 2 * g + 1, w - 4 * g - 2
+        local cuadro = math.floor(iw * 0.4)
+        local ty = by + 2 * g + 1
+        bb:paintRect(ix, ty, cuadro, math.floor(h * 0.36), tinta)
+        for i = 0, 2 do
+            local fy = ty + i * math.floor(h * 0.16)
+            bb:paintRect(ix + cuadro + g, fy, iw - cuadro - g, g, tinta)
+        end
+        bb:paintRect(ix, by + h - 2 * g - 1 - g, iw, g, tinta)
+    elseif self.tipo == "notas" then
+        -- Lápiz en diagonal; lleno: cuerpo grueso.
+        local grosor = self.lleno and math.max(g + 2, math.floor(l * 0.2)) or g
+        local x0, y0 = x + math.floor(l * 0.28), y + math.floor(l * 0.72)
+        local x1, y1 = x + math.floor(l * 0.86), y + math.floor(l * 0.14)
+        if self.lleno then
+            linea_gruesa(bb, x0, y0, x1, y1, grosor, c)
+        else
+            local d = math.floor(l * 0.08)
+            linea_gruesa(bb, x0 - d, y0 - d, x1 - d, y1 - d, g, c)
+            linea_gruesa(bb, x0 + d, y0 + d, x1 + d, y1 + d, g, c)
+            linea_gruesa(bb, x1 - d, y1 - d, x1 + d, y1 + d, g, c)
+        end
+        -- punta
+        linea_gruesa(bb, x0 - math.floor(l * 0.08), y0 - math.floor(l * 0.08), x + math.floor(l * 0.1), y + math.floor(l * 0.9), g, c)
+        linea_gruesa(bb, x0 + math.floor(l * 0.08), y0 + math.floor(l * 0.08), x + math.floor(l * 0.1), y + math.floor(l * 0.9), g, c)
     end
 end
 
-function U.icono(tipo, lado, color, nivel)
-    return Icono:new{ tipo = tipo, lado = U.px(lado), color = color, nivel = nivel }
+function U.icono(tipo, lado, color, nivel, lleno, fondo)
+    return Icono:new{ tipo = tipo, lado = U.px(lado), color = color, nivel = nivel, lleno = lleno, fondo = fondo }
 end
 
 -- Botones -------------------------------------------------------------------
@@ -554,34 +636,37 @@ end
 -- Barra de secciones inferior ----------------------------------------------
 
 U.SECCIONES = {
-    { id = "inicio", texto = "Inicio" },
-    { id = "libros", texto = "Libros" },
-    { id = "rss", texto = "Prensa" },
-    { id = "notas", texto = "Notas" },
+    { id = "inicio", texto = "Inicio", icono = "casa" },
+    { id = "libros", texto = "Libros", icono = "libro" },
+    { id = "rss", texto = "Prensa", icono = "prensa" },
+    { id = "notas", texto = "Notas", icono = "notas" },
 }
 
+--- Barra inferior discreta: solo íconos; la sección activa va dentro de una píldora negra
+--- con el ícono lleno en blanco, y las demás en contorno gris. Sin marco alrededor.
 function U.barra_secciones(ancho, activa, al_elegir)
-    local alto = U.px(96)
-    local b = U.px(3)
+    local alto = U.px(76)
+    local pildora_w, pildora_h = U.px(150), U.px(68)
+    local lado = 36
     local n = #U.SECCIONES
-    local interior_w = ancho - 2 * b
-    local g = U.fila({}, "top")
+    local total = math.min(ancho, U.px(820))
+    local g = U.fila({}, "center")
     local usado = 0
     for i, s in ipairs(U.SECCIONES) do
-        local w = (i == n) and (interior_w - usado) or math.floor(interior_w / n)
+        local w = (i == n) and (total - usado) or math.floor(total / n)
         usado = usado + w
         local es_activa = (s.id == activa)
-        local celda = U.caja({
-            ancho = w, alto = alto - 2 * b,
-            fondo = es_activa and U.NEGRO or U.BLANCO,
-            lados = (i > 1) and { izquierda = true } or nil, borde = b,
-            alinear = "center", valinear = "center",
-        }, U.linea(s.texto, "sans_neg", 30, { color = es_activa and U.BLANCO or U.NEGRO }))
+        local icono = es_activa
+            and U.icono(s.icono, lado, U.BLANCO, nil, true, U.NEGRO)
+            or U.icono(s.icono, lado, U.GRIS_MEDIO, nil, false, U.BLANCO)
+        local dentro = es_activa
+            and U.caja({ ancho = pildora_w, alto = pildora_h, fondo = U.NEGRO,
+                radio = math.floor(pildora_h / 2), alinear = "center", valinear = "center" }, icono)
+            or icono
+        local celda = U.caja({ ancho = w, alto = alto, alinear = "center", valinear = "center" }, dentro)
         table.insert(g, U.tocable(celda, function() al_elegir(s.id) end))
     end
-    -- recortar: las celdas de los extremos no asoman por las esquinas redondeadas.
-    return U.caja({ ancho = ancho, alto = alto, borde = b, radio = math.floor(alto / 2),
-        fondo = U.BLANCO, recortar = true }, g)
+    return U.caja({ ancho = ancho, alto = alto, alinear = "center", valinear = "center" }, g)
 end
 
 -- Puntos de página ----------------------------------------------------------

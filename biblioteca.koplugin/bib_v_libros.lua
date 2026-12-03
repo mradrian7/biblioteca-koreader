@@ -227,13 +227,17 @@ function Filtro.construir(P)
 
     -- Géneros: filas de 92 px
     local filas = { P:linea(P.CW, 3) }
-    local opciones = { { nombre = nil, texto = "Todos los géneros", cantidad = #D.libros() } }
-    for _, g in ipairs(D.generos()) do
+    -- Las cantidades siguen al estado elegido arriba.
+    local generos = D.generos(e.estado)
+    local total = 0
+    for _, g in ipairs(generos) do total = total + g.cantidad end
+    local opciones = { { nombre = nil, texto = "Todos los géneros", cantidad = total } }
+    for _, g in ipairs(generos) do
         table.insert(opciones, { nombre = g.nombre, texto = g.nombre, cantidad = g.cantidad })
     end
     for i, o in ipairs(opciones) do
         local activo = (e.genero or nil) == o.nombre
-        local color = activo and U.BLANCO or U.NEGRO
+        local color = activo and U.BLANCO or (o.cantidad == 0 and U.GRIS_SOMBRA or U.NEGRO)
         local contenido = U.extremos(
             U.linea(o.texto, "sans_neg", 32, { color = color, ancho_max = P.CW - U.px(140) }),
             U.linea(tostring(o.cantidad), "sans", 30, { color = activo and U.BLANCO or U.GRIS_TEXTO }),

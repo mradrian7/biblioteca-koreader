@@ -244,14 +244,23 @@ function D.recien_agregados(n)
     return res
 end
 
-function D.generos()
+--- Géneros con su cantidad de libros. Con `estado` ("nuevo", "leyendo", "terminado")
+--- solo cuenta los libros en ese estado (los géneros sin ninguno quedan con 0).
+function D.generos(estado)
     local cuenta, orden = {}, {}
+    local por_estado = estado and estado ~= "todos"
     for _, l in ipairs(D.libros()) do
         if not cuenta[l.genero] then
             cuenta[l.genero] = 0
             table.insert(orden, l.genero)
         end
-        cuenta[l.genero] = cuenta[l.genero] + 1
+        local suma = true
+        if por_estado then
+            D.estado(l)
+            local e = l.estado == "abandonado" and "leyendo" or l.estado
+            suma = (e == estado)
+        end
+        if suma then cuenta[l.genero] = cuenta[l.genero] + 1 end
     end
     local res = {}
     for _, g in ipairs(orden) do table.insert(res, { nombre = g, cantidad = cuenta[g] }) end
@@ -536,7 +545,8 @@ end
 --- anterior = n el año pasado, total = n }. La fecha es la del último cambio de estado
 --- en KOReader («modified» del resumen); si falta, la última vez que se abrió.
 function D.terminados()
-    local res = { anio = 0, anterior = 0, total = 0, meses = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } }
+    local res = { anio = 0, anterior = 0, total = 0, meses = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        libros_anio = {}, segundos_anio = 0 }
     local abierto_el = {}
     local conn = abrir_estadisticas()
     if conn then
@@ -544,6 +554,9 @@ function D.terminados()
         if f and f[1] then
             for i = 1, #f[1] do abierto_el[tostring(f[1][i])] = tonumber(f[2][i]) end
         end
+        local enero = os.time({ year = tonumber(os.date("%Y")), month = 1, day = 1, hour = 0 })
+        res.segundos_anio = numero(consulta(conn, string.format(
+            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", enero)), 1)
         pcall(conn.close, conn)
     end
     local este = tonumber(os.date("%Y"))
@@ -563,10 +576,45 @@ function D.terminados()
                 if anio == este and mes then
                     res.anio = res.anio + 1
                     res.meses[mes] = res.meses[mes] + 1
+                    table.insert(res.libros_anio, { libro = l, mes = mes })
                 elseif anio == este - 1 then
                     res.anterior = res.anterior + 1
                 end
             end
+        end
+    end
+    -- Los más recientes primero.
+    table.sort(res.libros_anio, function(a, b) return a.mes > b.mes end)
+    return res
+end
+
+--- Meta de libros del año (número) o nil si no hay.
+function D.meta_anual()
+    local m = G_reader_settings:readSetting("biblioteca_meta_anual")
+    return (type(m) == "number" and m > 0) and m or nil
+end
+
+function D.poner_meta_anual(n)
+    if n and n > 0 then
+        G_reader_settings:saveSetting("biblioteca_meta_anual", n)
+    else
+        G_reader_settings:delSetting("biblioteca_meta_anual")
+    end
+    if G_reader_settings.flush then G_reader_settings:flush() end
+end
+
+--- Libros en curso (del historial, sin terminar) con el tiempo que les falta:
+--- { libros = { { libro, falta } ... }, total = segundos, n = cuántos }.
+function D.en_curso(max)
+    local res = { libros = {}, total = 0, n = 0 }
+    for _, h in ipairs(D.historial(12)) do
+        local l = h.libro
+        D.estado(l)
+        if l.estado ~= "terminado" and (l.porcentaje or 0) > 0 then
+            local falta = D.tiempo_restante(l)
+            res.n = res.n + 1
+            if falta then res.total = res.total + falta end
+            if #res.libros < (max or 3) then table.insert(res.libros, { libro = l, falta = falta }) end
         end
     end
     return res

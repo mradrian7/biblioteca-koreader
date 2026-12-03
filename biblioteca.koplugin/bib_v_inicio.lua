@@ -587,46 +587,79 @@ local function bloque_actividad(P, est, det)
     })
 end
 
---- Terminados del año, en pequeño: cuántos (y el año pasado), la meta si hay y las
---- portaditas de lo terminado si caben. Tocar fija la meta.
+--- 4210 → «4.210».
+local function miles(n)
+    local t = tostring(math.floor(n or 0))
+    local r
+    repeat t, r = t:gsub("^(%d+)(%d%d%d)", "%1.%2") until r == 0
+    return t
+end
+
+--- El año en dos mitades. A la izquierda, los terminados: cuántos, la meta si hay y
+--- las portaditas si caben (tocar fija la meta). A la derecha, páginas y subrayados
+--- del año, que se cuentan desde el 1 de enero (tocar los subrayados abre Notas).
 local function bloque_terminados(P, t, con_portadas)
     local anio = tonumber(os.date("%Y"))
-    local cuenta = t.anio == 1 and "1 libro" or (t.anio .. " libros")
-    if t.anterior > 0 then cuenta = cuenta .. " · " .. t.anterior .. " en " .. (anio - 1) end
-    local hijos = {
-        U.extremos(U.etiqueta("Terminados en " .. anio), U.linea(cuenta, "sans", 26, { color = U.GRIS_TEXTO }),
-            P.CW, "bottom"),
-    }
+    local aire = U.px(24)
+    local sep = 2 * aire + U.px(2)
+    local w = math.floor((P.CW - sep) / 2)
+    local w2 = P.CW - sep - w
+
+    -- Izquierda: terminados.
     local meta = D.meta_anual()
+    local nota
     if meta then
-        local etq = U.linea(t.anio >= meta and "Meta cumplida" or (t.anio .. " de " .. meta), "sans", 26,
-            { color = U.GRIS_TEXTO })
-        table.insert(hijos, U.hueco_v(10))
-        table.insert(hijos, U.fila({
-            U.barra(P.CW - etq:getSize().w - U.px(20), U.px(10), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO),
-            U.hueco_h(20), etq,
-        }, "center"))
+        nota = t.anio >= meta and "Meta cumplida" or ("meta: " .. meta)
+    elseif t.anterior > 0 then
+        nota = t.anterior .. " en " .. (anio - 1)
+    elseif t.anio == 0 then
+        nota = "Toca para ponerte una meta"
+    end
+    local izq = { cifra(w, "Terminados en " .. anio, tostring(t.anio), t.anio == 1 and "libro" or "libros", nota) }
+    if meta then
+        table.insert(izq, U.hueco_v(8))
+        table.insert(izq, U.barra(w, U.px(10), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO))
     end
     if con_portadas and #t.libros_anio > 0 then
         local ph = U.px(con_portadas)
         local pw = math.floor(ph * 2 / 3)
-        local sep = U.px(12)
-        local cabe = math.floor((P.CW + sep) / (pw + sep))
+        local hs = U.px(10)
+        local cabe = math.floor((w + hs) / (pw + hs))
         local fila = U.fila({}, "top")
         for i, x in ipairs(t.libros_anio) do
             if i > cabe then break end
-            if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
+            if i > 1 then table.insert(fila, U.hueco_h_px(hs)) end
             table.insert(fila, U.tocable(U.portada(x.libro, pw, ph,
                 { borde = 2, radio = 6, tam_titulo = 11, tam_autor = 8, relleno = 5, lineas_titulo = 4 }),
                 function() P:ver_libro(x.libro) end))
         end
-        table.insert(hijos, U.hueco_v(12))
-        table.insert(hijos, fila)
-    elseif #t.libros_anio == 0 and not meta then
-        table.insert(hijos, U.hueco_v(4))
-        table.insert(hijos, U.linea("Toca para ponerte una meta de libros", "sans", 26, { color = U.GRIS_TEXTO }))
+        table.insert(izq, U.hueco_v(12))
+        table.insert(izq, fila)
     end
-    return U.tocable(U.columna(hijos), function() P:elegir_meta() end)
+    local col_izq = U.tocable(U.caja({ ancho = w }, U.columna(izq)), function() P:elegir_meta() end)
+
+    -- Derecha: páginas y subrayados, una al lado de la otra.
+    local pags = t.paginas_anio or 0
+    local subs = t.subrayados_anio or 0
+    local nl = t.libros_subrayados or 0
+    local wa = math.floor((w2 - U.px(16)) / 2)
+    local col_der = U.fila({
+        cifra(wa, "Páginas", miles(pags), nil,
+            pags >= 450 and ("≈ " .. math.floor(pags / 300 + 0.5) .. " libros") or "este año"),
+        U.hueco_h(16),
+        U.tocable(cifra(w2 - U.px(16) - wa, "Subrayados", miles(subs), nil,
+            subs == 0 and "aún ninguno" or (nl == 1 and "de 1 libro" or ("de " .. nl .. " libros"))),
+            function() P:ir("notas") end),
+    }, "top")
+
+    local alto = math.max(col_izq:getSize().h, col_der:getSize().h)
+    return U.fila({
+        col_izq,
+        U.hueco_h_px(aire),
+        U.rect(U.px(2), alto, U.GRIS_PISTA),
+        U.hueco_h_px(aire),
+        U.caja({ ancho = w2 }, col_der),
+    }, "top")
 end
 
 local function pagina2(P)

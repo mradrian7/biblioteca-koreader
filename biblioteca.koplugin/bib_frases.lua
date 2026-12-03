@@ -3,7 +3,8 @@ Frases del día. Lista corta de citas con su autor y obra.
 Se pueden añadir frases propias en /mnt/us/frases.txt, una por línea:
     La frase — Autor
 Las líneas que empiezan con # se ignoran. Con 10 frases propias o más,
-la lista de abajo deja de usarse.
+la lista de abajo deja de usarse. El orden es al azar: una frase fija por
+día y, al tocarla, otra al azar sin repetir hasta pasar por todas.
 ]]
 
 local F = {}
@@ -74,8 +75,30 @@ function F.del_dia(salto)
         for _, p in ipairs(F.LISTA) do table.insert(todas, p) end
     end
     local dia = tonumber(os.date("%j")) + 366 * tonumber(os.date("%Y"))
-    local i = ((dia + (salto or 0)) % #todas) + 1
+    local orden = F.barajar(#todas, dia)
+    local i = orden[((salto or 0) % #todas) + 1]
     return { texto = todas[i][1], autor = todas[i][2] }
+end
+
+--- Orden al azar de 1..n, distinto cada día pero fijo durante el día (así la frase
+--- no cambia cada vez que se redibuja el inicio y al tocar no se repite ninguna
+--- hasta pasar por todas). Generador propio para no tocar math.randomseed.
+function F.barajar(n, semilla)
+    -- Park-Miller: los productos caben de sobra en un double (< 2^53).
+    local estado = (semilla * 48271) % 2147483647
+    if estado == 0 then estado = 1 end
+    local function azar(m)
+        estado = (estado * 48271) % 2147483647
+        return math.floor(estado / 2147483647 * m) + 1
+    end
+    for _ = 1, 3 do azar(2) end
+    local orden = {}
+    for k = 1, n do orden[k] = k end
+    for k = n, 2, -1 do
+        local j = azar(k)
+        orden[k], orden[j] = orden[j], orden[k]
+    end
+    return orden
 end
 
 return F

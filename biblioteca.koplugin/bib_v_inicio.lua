@@ -595,8 +595,8 @@ local function miles(n)
     return t
 end
 
---- El año en dos mitades. A la izquierda, los terminados: la cifra con las portadas
---- apiladas al lado y la meta si hay. A la derecha, páginas y subrayados
+--- El año en dos mitades. A la izquierda, los terminados: la cifra con sus lomos en
+--- una repisa al lado y la meta si hay. A la derecha, páginas y subrayados
 --- del año, que se cuentan desde el 1 de enero (tocar los subrayados abre Notas).
 local function bloque_terminados(P, t, con_portadas)
     local anio = tonumber(os.date("%Y"))
@@ -605,9 +605,9 @@ local function bloque_terminados(P, t, con_portadas)
     local w = math.floor((P.CW - sep) / 2)
     local w2 = P.CW - sep - w
 
-    -- Izquierda: terminados, la cifra y al lado la pila de portadas al estilo de Bookshelf
-    -- (mosaico de hasta 4 tapas con «×N»). Tocar la pila abre Libros filtrado por
-    -- terminados; el resto, la meta.
+    -- Izquierda: terminados, la cifra y al lado los lomos de pie en una repisa, al estilo
+    -- de la vista de lomos de Bookshelf (título y autor a lo largo del lomo). Tocar un
+    -- lomo abre su ficha; el resto del bloque, la meta.
     local meta = D.meta_anual()
     local nota
     if meta then
@@ -622,18 +622,19 @@ local function bloque_terminados(P, t, con_portadas)
             U.linea(t.anio == 1 and "libro" or "libros", "sans", 26) }, "bottom"),
         U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO }),
     })
-    local fila = { U.columna({ U.etiqueta("Terminados en " .. anio, nil, 26), U.hueco_v(4), numero }) }
+    local izq = { U.etiqueta("Terminados en " .. anio, nil, 26), U.hueco_v(8) }
+    local repisa
     if #t.libros_anio > 0 then
-        local ph = U.px(con_portadas or 120)
         local libros = {}
-        for i, x in ipairs(t.libros_anio) do
-            if i > 4 then break end
-            libros[i] = x.libro
-        end
-        table.insert(fila, U.tocable(U.pila_libros(libros, math.floor(ph * 2 / 3), ph, t.anio),
-            function() P:ir("libros", { estado = "terminado", pagina = 1 }) end))
+        for i, x in ipairs(t.libros_anio) do libros[i] = x.libro end
+        repisa = U.repisa(libros, w - numero:getSize().w - U.px(24), U.px(con_portadas or 128),
+            function(libro) P:ver_libro(libro) end)
     end
-    local izq = { fila[2] and U.extremos(fila[1], fila[2], w, "top") or fila[1] }
+    if repisa then
+        table.insert(izq, U.fila({ numero, U.hueco_h(24), repisa }, "center"))
+    else
+        table.insert(izq, numero)
+    end
     if meta then
         table.insert(izq, U.hueco_v(8))
         table.insert(izq, U.barra(w, U.px(10), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO))

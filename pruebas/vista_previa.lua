@@ -121,6 +121,23 @@ function TB:paintTo(_, x, y)
     end
 end
 
+-- Texto girado de los lomos: en SVG, rotate(90) deja la parte alta de las letras a la derecha.
+local U = require("bib_ui")
+function U.texto_vertical(_, tw, x, y)
+    local t = tw.text or ""
+    if tw.max_width then
+        local cabe = math.floor(tw.max_width / (tw.face.size * 0.52))
+        local n = 0
+        for _ in t:gmatch("[^\128-\191]") do n = n + 1 end
+        if n > cabe then t = t:sub(1, math.max(1, cabe - 1)) .. "…" end
+    end
+    local alto = tw:getSize().h
+    local f, peso, estilo = familia(tw.face)
+    table.insert(trazos, string.format(
+        '<text transform="translate(%d %d) rotate(90)" font-family="%s" font-weight="%s" font-style="%s" font-size="%d" fill="%s">%s</text>',
+        x + alto - math.floor(tw.face.size * 1.0), y, f, peso, estilo, tw.face.size, gris(tw.fgcolor), escapar(t)))
+end
+
 -- Pantallas --------------------------------------------------------------------------------
 local Pantalla = require("bib_pantalla")
 local P = Pantalla:new{ ui = { history = {}, menu = {} } }

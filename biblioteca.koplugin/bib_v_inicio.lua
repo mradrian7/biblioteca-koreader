@@ -5,6 +5,9 @@ sus datos de lectura; «También estás leyendo» (hasta 3 libros más, en fila)
 columnas: recién agregados en lista y el recuadro de Sorpréndeme (portada, título y
 autor, con un dado pequeño abajo a la derecha para cambiar de libro). Letra mínima: 26 px.
 El RSS no está aquí: se llega desde «Prensa» en la barra de abajo.
+Tocar un título o una portada abre la ficha del libro (vista previa con sus estadísticas);
+mantenerlo pulsado lo abre directamente. Solo «Continuar» y la portada grande de seguir
+leyendo abren el libro con un toque.
 Página 2 («Tu lectura»), sin cajas y con rayas finas entre bloques: esta semana en grande
 con su comparación y siete barras; racha, mes y ritmo; actividad en cuadritos (tipo
 GitHub) con una frase; lo que queda de los libros empezados; y el año en pequeño
@@ -110,8 +113,8 @@ local function seguir_leyendo(P, libro)
         { invertido_sobre_negro = true, icono = "play", lado_icono = 24, alto = 72, tam = 30 })
     local bloques = {
         U.etiqueta("Seguir leyendo", U.GRIS_CLARO, 26),
-        U.tocable(U.columna({ titulo, U.hueco_v(6), autor }), function() P:abrir_libro(libro) end,
-            function() P:ver_libro(libro) end),
+        U.tocable(U.columna({ titulo, U.hueco_v(6), autor }), function() P:ver_libro(libro) end,
+            function() P:abrir_libro(libro) end),
         U.fila({ pct, U.hueco_h(18), barra }),
         boton,
     }
@@ -179,7 +182,7 @@ local function recien_abiertos(P, actual)
         local tarjeta = U.fila({ U.portada(l, pw, ph, { tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }),
             U.hueco_h(16), U.caja({ ancho = tw, alto = math.max(ph, textos:getSize().h) }, textos) }, "top")
         if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
-        table.insert(fila, U.tocable(tarjeta, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
+        table.insert(fila, U.tocable(tarjeta, function() P:ver_libro(l) end, function() P:abrir_libro(l) end))
     end
     return U.columna({ encabezado("También estás leyendo", P.CW), U.hueco_v(GAP_ETQ), fila })
 end
@@ -206,7 +209,7 @@ local function recien_agregados(P, ancho, alto)
         local fila = U.fila({ U.portada(l, pw, ph, { tam_titulo = 11, tam_autor = 7, relleno = 5, lineas_titulo = 4 }),
             U.hueco_h(16), U.caja({ ancho = tw, alto = ph, valinear = "center" }, textos) }, "top")
         if i > 1 then table.insert(hijos, U.hueco_v_px(sep)) end
-        table.insert(hijos, U.tocable(fila, function() P:abrir_libro(l) end, function() P:ver_libro(l) end))
+        table.insert(hijos, U.tocable(fila, function() P:ver_libro(l) end, function() P:abrir_libro(l) end))
     end
     return U.columna(hijos)
 end
@@ -272,7 +275,7 @@ local function modulo_sorpresa(P, e, ancho, alto)
         local ph = ih - sombra
         local pw = math.floor(ph * 2 / 3)
         local portada = U.tocable(U.portada(libro, pw, ph,
-            { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), abrir, ficha)
+            { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), ficha, abrir)
         local tw = iw - pw - sombra - U.px(18)
         -- dado pequeño en la esquina; la zona táctil es más grande que el dibujo
         local dado = U.tocable(U.caja({ ancho = U.px(72), alto = U.px(72), alinear = "right", valinear = "bottom" },
@@ -285,7 +288,7 @@ local function modulo_sorpresa(P, e, ancho, alto)
                 U.parrafo(libro.titulo, "serif_neg", 28, tw, { lineas_max = l[1], interlineado = 0.04 }),
                 U.hueco_v(6),
                 U.parrafo(libro.autor or "", "sans", 26, tw, { lineas_max = l[2], color = U.GRIS_TEXTO }),
-            }), abrir, ficha)
+            }), ficha, abrir)
             if textos:getSize().h + dado:getSize().h <= ph + sombra then break end
         end
         local columna = U.columna({
@@ -586,7 +589,7 @@ local function bloque_en_curso(P)
             { ancho_max = P.CW - der:getSize().w - U.px(24) })
         table.insert(hijos, U.hueco_v(10))
         table.insert(hijos, U.tocable(U.extremos(titulo, der, P.CW, "center"),
-            function() P:abrir_libro(x.libro) end))
+            function() P:ver_libro(x.libro) end))
     end
     return U.columna(hijos)
 end

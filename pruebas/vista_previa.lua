@@ -24,6 +24,14 @@ local ender = "/mnt/us/Libros/" .. libros[1]
 SIDECARS[ender] = { percent_finished = 0.41, summary = { status = "reading" }, doc_pages = 505, partial_md5_checksum = "abc123" }
 SIDECARS["/mnt/us/Libros/" .. libros[6]] = { percent_finished = 1, summary = { status = "complete", modified = os.date("%Y-%m") .. "-01" } }
 HISTORIAL[1] = { file = ender, time = ahora - 3600 }
+SIDECARS[ender].annotations = {
+    { text = "Las únicas personas a las que quiero vencer son las que me tienen miedo.", drawer = "lighten",
+      datetime = "2026-11-28 22:10:00", pageno = 211, chapter = "Capítulo 11" },
+    { text = "En el momento en que realmente entiendo a mi enemigo, lo entiendo lo bastante bien como para vencerlo, también lo quiero.", drawer = "lighten",
+      datetime = "2026-11-30 23:05:00", pageno = 238, chapter = "Capítulo 12", note = "La idea central del libro." },
+    { text = "Ahora, mientras no esté peleando, sé exactamente quién soy.", drawer = "lighten",
+      datetime = "2026-12-01 21:40:00", pageno = 260, chapter = "Capítulo 13" },
+}
 SIDECARS["/mnt/us/Libros/" .. libros[2]] = { percent_finished = 0.18, summary = { status = "reading" } }
 SIDECARS["/mnt/us/Libros/" .. libros[5]] = { percent_finished = 0.72, summary = { status = "reading" } }
 HISTORIAL[2] = { file = "/mnt/us/Libros/" .. libros[2], time = ahora - 86400 }
@@ -129,6 +137,8 @@ end
 guardar("inicio", { pagina = 1 }, "inicio-1")
 guardar("inicio", { pagina = 2 }, "inicio-2")
 guardar("rss", { pagina = 1 }, "prensa")
+guardar("notas", { pagina = 1 }, "notas")
+guardar("libro", { ruta = ender, pagina = 1 }, "ficha")
 
 -- Pantalla de bloqueo con PIN (con un PIN de prueba guardado: sin tecla «→»)
 do

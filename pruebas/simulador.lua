@@ -216,7 +216,11 @@ P["lua-ljsqlite3/init"] = function()
                     -- como si la base fuera vieja: las consultas nuevas no devuelven nada
                     if sql:match("strftime") or sql:match("LAG%(") or sql:match("JOIN book") then return nil end
                 end
-                if sql:match("strftime%('%%w'") then
+                if sql:match("SELECT id, total_read_time") then
+                    return { { 1 }, { 19200 }, { 160 } }
+                elseif sql:match("count%(DISTINCT date") then
+                    return { { 9 }, { os.time() - 20 * 86400 }, { os.time() - 3600 } }
+                elseif sql:match("strftime%('%%w'") then
                     return { { "1", "4", "6" }, { 3600, 7200, 600 } }
                 elseif sql:match("strftime%('%%H'") then
                     return { { "07", "22", "23" }, { 1800, 5400, 900 } }

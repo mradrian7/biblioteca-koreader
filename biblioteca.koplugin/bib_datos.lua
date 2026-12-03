@@ -488,6 +488,53 @@ function D.libro_stats(libro)
     return res
 end
 
+--- Estadísticas de un libro para su ficha:
+--- { tiempo, paginas_leidas, ritmo (pág/h), dias (con lectura), primera, ultima (fechas),
+---   sesiones, sesion (media en s), ultimos = 28 valores de segundos por día (hoy el último) }
+function D.libro_detalle(libro)
+    local res = { ultimos = {} }
+    for i = 1, 28 do res.ultimos[i] = 0 end
+    D.estado(libro)
+    if not (libro.md5 and libro.md5:match("^%x+$")) then return res end
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    local f = consulta(conn, string.format(
+        "SELECT id, total_read_time, total_read_pages FROM book WHERE md5 = '%s' ORDER BY last_open DESC LIMIT 1;", libro.md5))
+    local id = numero(f, 1)
+    if id > 0 then
+        res.disponible = true
+        local t, p = numero(f, 2), numero(f, 3)
+        if t > 0 then res.tiempo = t end
+        if p > 0 then res.paginas_leidas = p end
+        if t >= 600 and p >= 10 then res.ritmo = p / t * 3600 end
+        local g = consulta(conn, string.format(
+            "SELECT count(DISTINCT date(start_time,'unixepoch','localtime')), min(start_time), max(start_time) FROM page_stat_data WHERE id_book = %d;", id))
+        res.dias = numero(g, 1)
+        if res.dias > 0 then res.primera, res.ultima = numero(g, 2), numero(g, 3) end
+        g = consulta(conn, string.format([[
+SELECT sum(CASE WHEN pausa IS NULL OR pausa > 600 THEN 1 ELSE 0 END), sum(duration) FROM (
+  SELECT duration, start_time - LAG(start_time + duration) OVER (ORDER BY start_time) AS pausa
+  FROM page_stat_data WHERE id_book = %d);]], id))
+        local n, total = numero(g, 1), numero(g, 2)
+        if n > 0 then res.sesiones, res.sesion = n, total / n end
+        local hoy0 = medianoche(os.time())
+        local desde = hoy0 - 27 * 86400
+        g = consulta(conn, string.format(
+            "SELECT date(start_time,'unixepoch','localtime'), sum(duration) FROM page_stat_data WHERE id_book = %d AND start_time >= %d GROUP BY 1;",
+            id, desde - 3600))
+        if g and g[1] then
+            local indice = {}
+            for i = 0, 27 do indice[os.date("%Y-%m-%d", desde + i * 86400 + 3600)] = i + 1 end
+            for i = 1, #g[1] do
+                local k = indice[g[1][i]]
+                if k then res.ultimos[k] = tonumber(g[2][i]) or 0 end
+            end
+        end
+    end
+    pcall(conn.close, conn)
+    return res
+end
+
 --- Estadísticas para «Tu lectura»:
 --- { mes = segundos este mes, paginas_mes, por_dia = promedio de segundos por día de la
 ---   semana en las últimas 12 semanas (lunes primero), franjas = segundos en madrugada,

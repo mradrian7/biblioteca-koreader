@@ -730,7 +730,9 @@ function U.puntos(total, actual, texto)
     if texto then
         table.insert(hijos, U.linea(texto, "sans_neg", 26))
     end
-    return U.fila(hijos)
+    -- Mismo alto con o sin texto, para que lo de debajo (la barra de íconos) no se mueva.
+    local alto = U.linea("Ág", "sans_neg", 26):getSize().h
+    return U.caja({ alto = alto, valinear = "center" }, U.fila(hijos, "center"))
 end
 
 local MAYUS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ü"] = "Ü", ["ñ"] = "Ñ",

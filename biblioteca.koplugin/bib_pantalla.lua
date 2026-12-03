@@ -181,18 +181,27 @@ function Pantalla:onNetworkDisconnected() self:actualizar_barra() end
 
 --- Apila los widgets de arriba, rellena el hueco y apila los de abajo,
 -- para ocupar exactamente el alto de la pantalla.
+--- Pone `arriba` desde arriba y `abajo` pegado al fondo (la barra de íconos queda siempre
+--- en el mismo sitio). Si no cabe todo, quita piezas del final de `arriba` en vez de empujar
+--- la barra hacia abajo, y lo avisa en el registro.
 function Pantalla:componer(arriba, abajo)
     local alto_util = self.H - self.PAD_T - self.PAD_B
-    local usado = 0
+    local fijo = 0
+    for _, w in ipairs(abajo or {}) do fijo = fijo + w:getSize().h end
+    local usado = fijo
     for _, w in ipairs(arriba) do usado = usado + w:getSize().h end
-    for _, w in ipairs(abajo or {}) do usado = usado + w:getSize().h end
-    local hijos = {}
-    for _, w in ipairs(arriba) do table.insert(hijos, w) end
-    table.insert(hijos, U.hueco_v_px(alto_util - usado))
-    for _, w in ipairs(abajo or {}) do table.insert(hijos, w) end
     if alto_util - usado < 0 then
         logger.warn("Biblioteca: la vista", self.vista, "se pasa de alto por", usado - alto_util, "px")
+        while #arriba > 1 and usado > alto_util do
+            local w = table.remove(arriba)
+            usado = usado - w:getSize().h
+            if w.free then w:free() end
+        end
     end
+    local hijos = {}
+    for _, w in ipairs(arriba) do table.insert(hijos, w) end
+    table.insert(hijos, U.hueco_v_px(math.max(0, alto_util - usado)))
+    for _, w in ipairs(abajo or {}) do table.insert(hijos, w) end
     return U.columna(hijos)
 end
 

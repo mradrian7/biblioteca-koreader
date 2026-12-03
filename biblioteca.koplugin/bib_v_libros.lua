@@ -179,6 +179,21 @@ end
 
 -- Vista Filtro ------------------------------------------------------------------------------
 
+--- «Ordenar: Cantidad | Nombre» junto a la etiqueta Género («Todos los géneros» siempre arriba).
+local function orden_generos(P)
+    local actual = D.orden_generos()
+    local function boton(id, texto)
+        return U.boton(texto, function()
+            G_reader_settings:saveSetting("biblioteca_orden_generos", id)
+            P:reconstruir("ui")
+        end, { negro = actual == id, alto = 52, tam = 24, relleno_h = 20 })
+    end
+    return U.fila({
+        U.linea("Ordenar", "sans", 24, { color = U.GRIS_TEXTO }), U.hueco_h(14),
+        boton("cantidad", "Cantidad"), U.hueco_h(10), boton("nombre", "Nombre"),
+    }, "center")
+end
+
 local Filtro = {}
 
 function Filtro.construir(P)
@@ -226,7 +241,8 @@ function Filtro.construir(P)
         local fila = U.caja({
             ancho = P.CW, alto = U.px(92), fondo = activo and U.NEGRO or U.BLANCO,
             relleno = { 0, 8, 0, 8 }, valinear = "center",
-            lados = (i < #opciones) and { abajo = true } or nil, borde = U.px(2),
+            -- la última fila va sin línea (sin borde: con borde y sin lados la caja dibuja un recuadro)
+            lados = (i < #opciones) and { abajo = true } or nil, borde = (i < #opciones) and U.px(2) or 0,
         }, contenido)
         table.insert(filas, U.tocable(fila, function()
             e.genero = o.nombre
@@ -239,7 +255,7 @@ function Filtro.construir(P)
         cab, U.hueco_v(26),
         U.etiqueta("Estado"), U.hueco_v(12), segmentado,
         U.hueco_v(26),
-        U.etiqueta("Género"), U.hueco_v(8), U.columna(filas),
+        U.extremos(U.etiqueta("Género"), orden_generos(P), P.CW, "center"), U.hueco_v(8), U.columna(filas),
     }
     return P:componer(arriba, {})
 end

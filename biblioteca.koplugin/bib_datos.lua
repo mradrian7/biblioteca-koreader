@@ -254,11 +254,34 @@ function D.generos()
     end
     local res = {}
     for _, g in ipairs(orden) do table.insert(res, { nombre = g, cantidad = cuenta[g] }) end
+    local por_nombre = D.orden_generos() == "nombre"
     table.sort(res, function(a, b)
+        local na, nb = D.clave_orden(a.nombre), D.clave_orden(b.nombre)
+        if por_nombre then
+            if na ~= nb then return na < nb end
+            return a.cantidad > b.cantidad
+        end
         if a.cantidad ~= b.cantidad then return a.cantidad > b.cantidad end
-        return a.nombre < b.nombre
+        return na < nb
     end)
     return res
+end
+
+--- Orden de la lista de géneros en «Filtrar libros»: "cantidad" (por defecto) o "nombre".
+function D.orden_generos()
+    return G_reader_settings:readSetting("biblioteca_orden_generos") == "nombre" and "nombre" or "cantidad"
+end
+
+local SIN_TILDE = {
+    ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n~",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n~",
+}
+
+--- Clave para ordenar alfabéticamente en español: sin mayúsculas ni tildes (la ñ va tras la n).
+function D.clave_orden(texto)
+    local t = tostring(texto or "")
+    for con, sin in pairs(SIN_TILDE) do t = t:gsub(con, sin) end
+    return t:lower()
 end
 
 function D.autores()

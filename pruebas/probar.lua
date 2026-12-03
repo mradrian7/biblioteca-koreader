@@ -448,6 +448,27 @@ do
     print("ok  frases: " .. n .. " sin repetir; cambia al abrir (primera: " .. primera:sub(1, 30) .. "…)")
 end
 
+-- Filtrar libros: sin barra de estado, géneros por cantidad o nombre, última fila sin recuadro
+do
+    local Dg = require("bib_datos")
+    P.vista = "filtro"
+    P:construir()
+    if P._barra then fallo("Filtrar libros no debía tener barra de estado") end
+    for _, modo in ipairs({ "cantidad", "nombre" }) do
+        G_reader_settings:saveSetting("biblioteca_orden_generos", modo)
+        local g = Dg.generos()
+        for i = 2, #g do
+            local a, b = g[i - 1], g[i]
+            if modo == "nombre" and Dg.clave_orden(a.nombre) > Dg.clave_orden(b.nombre) then fallo("géneros mal ordenados por nombre: " .. a.nombre .. " / " .. b.nombre) end
+            if modo == "cantidad" and a.cantidad < b.cantidad then fallo("géneros mal ordenados por cantidad") end
+        end
+        probar_vista("filtro", {}, "Filtrar libros por " .. modo)
+    end
+    G_reader_settings:saveSetting("biblioteca_orden_generos", nil)
+    if Dg.clave_orden("Ética") ~= "etica" then fallo("clave_orden no quita tildes") end
+    print("ok  Filtrar libros: sin barra; géneros por cantidad y por nombre")
+end
+
 -- Barra de estado y modo avión ------------------------------------------------------
 do
     local function textos_barra()

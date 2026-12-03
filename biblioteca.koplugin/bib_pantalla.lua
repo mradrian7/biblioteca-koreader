@@ -29,6 +29,9 @@ local VISTAS = {
     rss = require("bib_v_rss"),
 }
 
+--- Vistas que no muestran la barra de estado de arriba.
+local SIN_BARRA = { filtro = true }
+
 local Pantalla = InputContainer:extend{
     name = "biblioteca_pantalla",
     covers_fullscreen = true,
@@ -52,6 +55,7 @@ function Pantalla:init()
     self.BARRA_H = U.px(34)
     self.BARRA_AIRE = U.px(24)
     self.PAD_T = self.BARRA_T + self.BARRA_H + self.BARRA_AIRE
+    self.PAD_T_SIN_BARRA = U.px(44)
     self.PAD_B = U.px(28)
     self.vista = self.vista or "inicio"
     self.est = {}          -- estado de cada vista: est.libros.pagina, etc.
@@ -94,6 +98,9 @@ function Pantalla:construir()
         self[1] = nil
     end
     self._sin_portada = {}
+    -- Sin barra de estado, el contenido sube al margen de antes (44 px) y gana ese alto.
+    local sin_barra = SIN_BARRA[self.vista]
+    self.PAD_T = sin_barra and self.PAD_T_SIN_BARRA or (self.BARRA_T + self.BARRA_H + self.BARRA_AIRE)
     local vista = VISTAS[self.vista] or VISTAS.inicio
     local ok, contenido = pcall(vista.construir, self, self:est_de(self.vista))
     if not ok then
@@ -106,12 +113,20 @@ function Pantalla:construir()
             U.boton("Volver al inicio", function() self:ir("inicio") end, { negro = true }),
         })
     end
-    self._barra = U.caja({ ancho = self.CW, alto = self.BARRA_H, fondo = U.BLANCO, valinear = "center" },
-        self:contenido_barra())
-    self[1] = U.caja({
-        ancho = self.W, alto = self.H, fondo = U.BLANCO,
-        relleno = { self.BARRA_T, self.M, self.PAD_B, self.M },
-    }, U.columna({ self._barra, U.hueco_v_px(self.BARRA_AIRE), contenido }))
+    if sin_barra then
+        self._barra = nil
+        self[1] = U.caja({
+            ancho = self.W, alto = self.H, fondo = U.BLANCO,
+            relleno = { self.PAD_T, self.M, self.PAD_B, self.M },
+        }, contenido)
+    else
+        self._barra = U.caja({ ancho = self.CW, alto = self.BARRA_H, fondo = U.BLANCO, valinear = "center" },
+            self:contenido_barra())
+        self[1] = U.caja({
+            ancho = self.W, alto = self.H, fondo = U.BLANCO,
+            relleno = { self.BARRA_T, self.M, self.PAD_B, self.M },
+        }, U.columna({ self._barra, U.hueco_v_px(self.BARRA_AIRE), contenido }))
+    end
     self:pedir_portadas()
 end
 

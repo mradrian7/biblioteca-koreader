@@ -24,6 +24,10 @@ local ender = "/mnt/us/Libros/" .. libros[1]
 SIDECARS[ender] = { percent_finished = 0.41, summary = { status = "reading" }, doc_pages = 505, partial_md5_checksum = "abc123" }
 SIDECARS["/mnt/us/Libros/" .. libros[6]] = { percent_finished = 1, summary = { status = "complete", modified = os.date("%Y-%m") .. "-01" } }
 HISTORIAL[1] = { file = ender, time = ahora - 3600 }
+SIDECARS["/mnt/us/Libros/" .. libros[2]] = { percent_finished = 0.18, summary = { status = "reading" } }
+SIDECARS["/mnt/us/Libros/" .. libros[5]] = { percent_finished = 0.72, summary = { status = "reading" } }
+HISTORIAL[2] = { file = "/mnt/us/Libros/" .. libros[2], time = ahora - 86400 }
+HISTORIAL[3] = { file = "/mnt/us/Libros/" .. libros[5], time = ahora - 4 * 86400 }
 AGREGAR_ARCHIVO("/ajustes/statistics.sqlite3", 1000, ahora)
 for i = 1, 6 do
     AGREGAR_ARCHIVO(string.format("/datos/news/Fuente %d/26-11-%02d_06-%02d_Titular %d.epub", i % 3, 20 + i, i, i), 1000, ahora - i * 3600)

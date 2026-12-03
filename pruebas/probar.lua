@@ -516,10 +516,11 @@ do
     end
     for i = #HISTORIAL, 1, -1 do HISTORIAL[i] = nil end
     HISTORIAL[1] = { file = ender, time = os.time() - 3600 }
+    HISTORIAL[2] = { file = camino, time = os.time() - 2 * 86400 }
     D.olvidar()
     P.vista = "inicio"; P:est_de("inicio").pagina = 1; P:construir()
     local t1 = textos()
-    for _, esperado in ipairs({ "HOY", "EN ESTE LIBRO", "RITMO", "RECIÉN AGREGADOS", "SORPRÉNDEME ›", "Abrir", "Otro" }) do
+    for _, esperado in ipairs({ "HOY", "EN ESTE LIBRO", "RITMO", "RECIÉN AGREGADOS", "SORPRÉNDEME ›", "TAMBIÉN ESTÁS LEYENDO" }) do
         if not t1:find(esperado, 1, true) then fallo("inicio 1 sin «" .. esperado .. "»") end
     end
     if t1:find("FRASE DEL DÍA", 1, true) then fallo("inicio 1 todavía muestra el título «Frase del día»") end

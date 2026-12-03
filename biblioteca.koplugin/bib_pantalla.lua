@@ -32,6 +32,10 @@ local VISTAS = {
 local Pantalla = InputContainer:extend{
     name = "biblioteca_pantalla",
     covers_fullscreen = true,
+    -- Tiene portadas: KOReader solo pinta las imágenes con tramado (dithering) si la
+    -- ventana lo declara. Sin esto, al cambiar de vista el Kindle dibujaba la portada
+    -- con la onda rápida de texto y salía con ruido hasta el siguiente refresco completo.
+    dithered = true,
     ui = nil,
 }
 
@@ -43,7 +47,9 @@ function Pantalla:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = self.W, h = self.H }
     self.M = U.px(48)
     self.CW = self.W - 2 * self.M
-    self.PAD_T = U.px(44)
+    self.PAD_T = U.px(44)  -- incluye la barra de estado (hora, batería, wifi, día)
+    self.BARRA_T = U.px(6) -- margen sobre la barra
+    self.BARRA_H = self.PAD_T - self.BARRA_T
     self.PAD_B = U.px(28)
     self.vista = self.vista or "inicio"
     self.est = {}          -- estado de cada vista: est.libros.pagina, etc.
@@ -66,6 +72,7 @@ function Pantalla:init()
     D.olvidar()
     Pantalla.instancia = self
     self:construir()
+    self:programar_reloj()
 end
 
 -- Construcción ------------------------------------------------------------------
@@ -93,12 +100,63 @@ function Pantalla:construir()
             U.boton("Volver al inicio", function() self:ir("inicio") end, { negro = true }),
         })
     end
+    self._barra = U.caja({ ancho = self.CW, alto = self.BARRA_H, fondo = U.BLANCO, valinear = "center" },
+        self:contenido_barra())
     self[1] = U.caja({
         ancho = self.W, alto = self.H, fondo = U.BLANCO,
-        relleno = { self.PAD_T, self.M, self.PAD_B, self.M },
-    }, contenido)
+        relleno = { self.BARRA_T, self.M, self.PAD_B, self.M },
+    }, U.columna({ self._barra, contenido }))
     self:pedir_portadas()
 end
+
+-- Barra de estado (arriba, en todas las vistas) -------------------------------------
+
+--- Hora · batería · wifi · día, de izquierda a derecha.
+function Pantalla:contenido_barra()
+    local ahora = os.time()
+    local tam = 24
+    local hijos = { U.linea(D.hora(ahora), "sans_neg", tam) }
+    local function sep() table.insert(hijos, U.hueco_h(22)) end
+    local nivel = D.nivel_bateria()
+    if nivel then
+        sep()
+        table.insert(hijos, U.icono("bateria", 22, nil, nivel))
+        table.insert(hijos, U.hueco_h(8))
+        table.insert(hijos, U.linea(nivel .. " %", "sans", tam))
+    end
+    local wifi = D.wifi()
+    if wifi then
+        sep()
+        table.insert(hijos, U.icono(wifi == "apagado" and "sin_wifi" or "wifi", 26,
+            wifi == "encendido" and U.GRIS_TEXTO or nil))
+    end
+    sep()
+    table.insert(hijos, U.linea(D.fecha_larga(ahora, true), "sans", tam))
+    return U.fila(hijos, "center")
+end
+
+--- Vuelve a pintar solo la barra (cada minuto y al cambiar el wifi).
+function Pantalla:actualizar_barra()
+    local barra = self._barra
+    if not barra or Pantalla.instancia ~= self then return end
+    if barra[1] and barra[1].free then barra[1]:free() end
+    barra[1] = self:contenido_barra()
+    UIManager:setDirty(self, function() return "ui", barra.dimen end)
+end
+
+--- Reloj: actualiza la barra al empezar cada minuto mientras la pantalla está abierta.
+function Pantalla:programar_reloj()
+    if self._reloj and UIManager.unschedule then UIManager:unschedule(self._reloj) end
+    self._reloj = function()
+        if Pantalla.instancia ~= self then return end
+        self:actualizar_barra()
+        UIManager:scheduleIn(60 - os.date("*t").sec + 1, self._reloj)
+    end
+    UIManager:scheduleIn(60 - os.date("*t").sec + 1, self._reloj)
+end
+
+function Pantalla:onNetworkConnected() self:actualizar_barra() end
+function Pantalla:onNetworkDisconnected() self:actualizar_barra() end
 
 --- Apila los widgets de arriba, rellena el hueco y apila los de abajo,
 -- para ocupar exactamente el alto de la pantalla.
@@ -118,7 +176,7 @@ function Pantalla:componer(arriba, abajo)
 end
 
 function Pantalla:refrescar(tipo)
-    UIManager:setDirty(self, function() return tipo or "ui", self.dimen end)
+    UIManager:setDirty(self, function() return tipo or "ui", self.dimen, true end)
 end
 
 function Pantalla:reconstruir(tipo)
@@ -230,6 +288,14 @@ function Pantalla:mostrar_menu()
     local opciones = {
         { texto = "Explorador de archivos", accion = function() self:salir() end },
     }
+    local wifi = D.wifi()
+    if wifi then
+        local en_avion = wifi == "apagado"
+        table.insert(opciones, {
+            texto = en_avion and "Quitar modo avión (encender wifi)" or "Poner modo avión (apagar wifi)",
+            accion = function() self:modo_avion(not en_avion) end,
+        })
+    end
     if ui and ui.history and ui.history.onShowHist then
         table.insert(opciones, { texto = "Historial", accion = function() llamar(ui.history.onShowHist, ui.history) end })
     end
@@ -243,6 +309,25 @@ function Pantalla:mostrar_menu()
         end })
     end
     self:elegir("Biblioteca", opciones)
+end
+
+--- Modo avión: en KOReader es apagar el wifi (y que no se vuelva a encender solo).
+function Pantalla:modo_avion(activar)
+    local NetworkMgr = require("ui/network/manager")
+    local function listo()
+        UIManager:nextTick(function() self:actualizar_barra() end)
+    end
+    local ok, err
+    if activar then
+        ok, err = pcall(NetworkMgr.toggleWifiOff, NetworkMgr, listo, true)
+    else
+        ok, err = pcall(NetworkMgr.toggleWifiOn, NetworkMgr, listo, false, true)
+    end
+    if not ok then
+        logger.warn("Biblioteca: no se pudo cambiar el modo avión", err)
+        self:mensaje("No se pudo cambiar el wifi en esta versión de KOReader.")
+    end
+    listo()
 end
 
 function Pantalla:abrir_libro(libro)
@@ -441,10 +526,13 @@ end
 function Pantalla:onResume()
     D.olvidar()
     self:reconstruir("full")
+    self:programar_reloj()
 end
 
 function Pantalla:onCloseWidget()
     if Pantalla.instancia == self then Pantalla.instancia = nil end
+    if self._reloj and UIManager.unschedule then UIManager:unschedule(self._reloj) end
+    self._reloj = nil
     if self[1] then self[1]:free() end
 end
 

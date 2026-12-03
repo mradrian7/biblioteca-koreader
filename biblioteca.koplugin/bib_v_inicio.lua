@@ -12,12 +12,8 @@ local V = {}
 
 function V.paginas() return 2 end
 
-local function subtitulo_estado()
-    local partes = { D.fecha_corta(os.time()), D.hora(os.time()) }
-    local b = D.bateria()
-    if b then table.insert(partes, b) end
-    return table.concat(partes, " · ")
-end
+-- La fecha, la hora y la batería van en la barra de estado de arriba (bib_pantalla).
+local function subtitulo_estado() return nil end
 
 -- Página 1 ------------------------------------------------------------------------------
 

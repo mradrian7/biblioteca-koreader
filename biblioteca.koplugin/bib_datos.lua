@@ -812,11 +812,31 @@ function D.porcentaje(p)
     return string.format("%d %%", math.floor((p or 0) * 100 + 0.5))
 end
 
-function D.bateria()
+--- Nivel de batería (0-100) o nil si el aparato no tiene batería.
+function D.nivel_bateria()
     local Device = require("device")
     if not Device:hasBattery() then return nil end
     local ok, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
-    if ok and cap then return cap .. " %" end
+    if ok and type(cap) == "number" then return cap end
+end
+
+function D.bateria()
+    local cap = D.nivel_bateria()
+    if cap then return cap .. " %" end
+end
+
+--- Estado del wifi: "conectado", "encendido" (sin red), "apagado" o nil si el
+--- aparato no lo maneja (en ese caso no se muestra nada).
+function D.wifi()
+    local Device = require("device")
+    if not (Device.hasWifiToggle and Device:hasWifiToggle()) then return nil end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok then return nil end
+    local ok_on, on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
+    if not ok_on then return nil end
+    if not on then return "apagado" end
+    local ok_c, conectado = pcall(NetworkMgr.isConnected, NetworkMgr)
+    return (ok_c and conectado) and "conectado" or "encendido"
 end
 
 -- Sorpréndeme -------------------------------------------------------------------------

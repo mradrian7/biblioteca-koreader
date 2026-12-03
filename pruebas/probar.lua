@@ -216,11 +216,12 @@ LLAMADAS.ultimo = nil
 local okmenu, errmenu = pcall(P.mostrar_menu, P)
 if not okmenu then fallo("menú ☰: " .. tostring(errmenu)) end
 local dmenu = LLAMADAS.ultimo
-if not (dmenu and dmenu.buttons and #dmenu.buttons == 4) then fallo("menú ☰: se esperaban 4 opciones")
+if not (dmenu and dmenu.buttons and #dmenu.buttons == 5) then fallo("menú ☰: se esperaban 5 opciones")
+elseif not dmenu.buttons[2][1].text:match("modo avión") then fallo("menú ☰: falta el modo avión")
 else
     local antes = #PULSADOS
     for _, f in ipairs(dmenu.buttons) do f[1].callback() end
-    print("ok  menú ☰: " .. dmenu.buttons[1][1].text .. ", " .. dmenu.buttons[2][1].text .. ", " .. dmenu.buttons[3][1].text .. ", " .. dmenu.buttons[4][1].text .. " (" .. (#PULSADOS - antes) .. " acciones)")
+    print("ok  menú ☰: " .. dmenu.buttons[1][1].text .. ", " .. dmenu.buttons[2][1].text .. ", " .. dmenu.buttons[3][1].text .. ", " .. dmenu.buttons[4][1].text .. ", " .. dmenu.buttons[5][1].text .. " (" .. (#PULSADOS - antes) .. " acciones)")
 end
 
 -- menú de pulsación larga sobre un libro
@@ -424,6 +425,42 @@ do
         probar_vista("rss", { pagina = 1 }, "RSS tras borrar las viejas")
     end)
     if not okl then fallo("borrar noticias viejas: " .. tostring(errl)) end
+end
+
+-- Barra de estado y modo avión ------------------------------------------------------
+do
+    local function textos_barra()
+        local t = {}
+        recorrer(P._barra, function(w) if w.text then table.insert(t, w.text) end end)
+        return table.concat(t, " | ")
+    end
+    local function iconos_barra()
+        local t = {}
+        recorrer(P._barra, function(w) if w.tipo then table.insert(t, w.tipo) end end)
+        return table.concat(t, " ")
+    end
+    for _, estado in ipairs({ "conectado", "encendido", "apagado" }) do
+        SIM_WIFI = estado
+        for _, vista in ipairs({ "inicio", "libros", "rss", "diario" }) do
+            P.vista = vista
+            P:construir()
+            local txt, ico = textos_barra(), iconos_barra()
+            if not txt:match("^%d+:%d%d[^|]* | 96 %% | ") then fallo("barra en " .. vista .. ": " .. txt) end
+            local esperado = estado == "apagado" and "bateria sin_wifi" or "bateria wifi"
+            if ico ~= esperado then fallo("íconos de la barra (" .. estado .. "): " .. ico) end
+        end
+        pintar("barra " .. estado)
+    end
+    print("ok  barra de estado: " .. textos_barra())
+    -- el reloj vuelve a pintar solo la barra
+    P:actualizar_barra()
+    -- modo avión desde el menú ☰
+    SIM_WIFI = "conectado"
+    P:modo_avion(true)
+    if SIM_WIFI ~= "apagado" then fallo("modo avión no apagó el wifi") end
+    P:modo_avion(false)
+    if SIM_WIFI ~= "conectado" then fallo("quitar modo avión no encendió el wifi") end
+    print("ok  modo avión: apagar y encender wifi")
 end
 
 print(string.format("\nPintadas: %d · libros abiertos en pruebas: %d · errores: %d", LLAMADAS.pintadas, #LLAMADAS.abiertos, errores))

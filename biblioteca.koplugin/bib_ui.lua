@@ -311,9 +311,13 @@ end
 
 -- Íconos dibujados con rectángulos (sin depender de archivos SVG) -----------
 
-local Icono = Widget:extend{ tipo = "buscar", lado = 36, color = nil }
+local Icono = Widget:extend{ tipo = "buscar", lado = 36, color = nil, nivel = nil }
 
-function Icono:getSize() return Geom:new{ w = self.lado, h = self.lado } end
+function Icono:getSize()
+    -- la batería es más ancha que alta
+    if self.tipo == "bateria" then return Geom:new{ w = math.floor(self.lado * 1.6), h = self.lado } end
+    return Geom:new{ w = self.lado, h = self.lado }
+end
 
 local function circulo(bb, cx, cy, r, grosor, color)
     -- Anillo aproximado por filas.
@@ -342,11 +346,45 @@ local function linea_gruesa(bb, x0, y0, x1, y1, grosor, color)
 end
 
 function Icono:paintTo(bb, x, y)
-    self.dimen = Geom:new{ x = x, y = y, w = self.lado, h = self.lado }
+    local tam = self:getSize()
+    self.dimen = Geom:new{ x = x, y = y, w = tam.w, h = tam.h }
     local l = self.lado
     local c = self.color or U.NEGRO
     local g = math.max(2, math.floor(l / 11))
-    if self.tipo == "buscar" then
+    if self.tipo == "bateria" then
+        -- Pila acostada: contorno, borne a la derecha y relleno según el nivel (0-100).
+        local w, h = tam.w, math.floor(l * 0.62)
+        local by = y + math.floor((l - h) / 2)
+        local borne = math.max(2, math.floor(l * 0.12))
+        local cuerpo = w - borne
+        bb:paintRect(x, by, cuerpo, h, c)
+        bb:paintRect(x + g, by + g, cuerpo - 2 * g, h - 2 * g, U.BLANCO)
+        bb:paintRect(x + cuerpo, by + math.floor(h * 0.3), borne, h - 2 * math.floor(h * 0.3), c)
+        local nivel = math.max(0, math.min(100, self.nivel or 0))
+        local interior = cuerpo - 4 * g
+        local lleno = math.floor(interior * nivel / 100 + 0.5)
+        if nivel > 0 then lleno = math.max(lleno, g) end
+        bb:paintRect(x + 2 * g, by + 2 * g, lleno, h - 4 * g, c)
+    elseif self.tipo == "wifi" or self.tipo == "sin_wifi" then
+        -- Tres arcos y un punto; sin wifi: los mismos en gris y una raya cruzada.
+        local cx, cy = x + math.floor(l / 2), y + math.floor(l * 0.86)
+        local col = self.tipo == "wifi" and c or U.GRIS_MEDIO
+        for _, r in ipairs({ 0.3, 0.55, 0.8 }) do
+            local radio = l * r
+            local pasos = math.max(12, math.floor(radio * 2))
+            for i = 0, pasos do
+                local a = -math.pi * 0.75 + (math.pi * 0.5) * i / pasos
+                local px = math.floor(cx + radio * math.cos(a) + 0.5)
+                local py = math.floor(cy + radio * math.sin(a) + 0.5)
+                bb:paintRect(px - math.floor(g / 2), py - math.floor(g / 2), g, g, col)
+            end
+        end
+        local p = math.max(3, math.floor(g * 1.6))
+        bb:paintRoundedRect(cx - math.floor(p / 2), cy - math.floor(p / 2), p, p, col, math.floor(p / 2))
+        if self.tipo == "sin_wifi" then
+            linea_gruesa(bb, x + g, y + g, x + l - g, y + l - g, g, c)
+        end
+    elseif self.tipo == "buscar" then
         local r = math.floor(l * 0.3)
         circulo(bb, x + math.floor(l * 0.42), y + math.floor(l * 0.42), r, g, c)
         linea_gruesa(bb, x + math.floor(l * 0.64), y + math.floor(l * 0.64), x + l - g, y + l - g, g, c)
@@ -415,8 +453,8 @@ function Icono:paintTo(bb, x, y)
     end
 end
 
-function U.icono(tipo, lado, color)
-    return Icono:new{ tipo = tipo, lado = U.px(lado), color = color }
+function U.icono(tipo, lado, color, nivel)
+    return Icono:new{ tipo = tipo, lado = U.px(lado), color = color, nivel = nivel }
 end
 
 -- Botones -------------------------------------------------------------------

@@ -58,6 +58,7 @@ P["device"] = function()
         hasKeys = function() return false end,
         hasBattery = function() return true end,
         getPowerDevice = function() return { getCapacity = function() return 96 end } end,
+        hasWifiToggle = function() return true end,
     }
 end
 
@@ -266,7 +267,15 @@ P["ui/widget/multiinputdialog"] = dialogo_falso
 P["ui/widget/inputdialog"] = dialogo_falso
 P["ui/widget/pathchooser"] = dialogo_falso
 P["apps/reader/readerui"] = function() return { showReader = function(_, r) table.insert(llamadas.abiertos, r) end } end
-P["ui/network/manager"] = function() return { runWhenOnline = function(_, f) f() end } end
+-- Wifi de mentira: SIM_WIFI = "conectado" | "encendido" | "apagado"; las pruebas lo cambian.
+SIM_WIFI = "conectado"
+P["ui/network/manager"] = function() return {
+    runWhenOnline = function(_, f) f() end,
+    isWifiOn = function() return SIM_WIFI ~= "apagado" end,
+    isConnected = function() return SIM_WIFI == "conectado" end,
+    toggleWifiOff = function(_, cb) SIM_WIFI = "apagado"; if cb then cb() end end,
+    toggleWifiOn = function(_, cb) SIM_WIFI = "conectado"; if cb then cb() end end,
+} end
 -- Menú de libro: imitaciones de los generadores de botones de KOReader.
 _G.PULSADOS = {}
 local function boton(nombre, cb) return { text = nombre, callback = function() table.insert(PULSADOS, nombre); if cb then cb() end end } end

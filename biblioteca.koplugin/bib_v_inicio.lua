@@ -2,8 +2,8 @@
 Inicio en dos páginas que se pasan deslizando.
 Página 1, de arriba abajo: saludo; frase del día grande (sin caja); seguir leyendo con
 sus datos de lectura; «También estás leyendo» (hasta 3 libros más, en fila); y dos
-columnas: recién agregados en lista y el recuadro de Sorpréndeme con un dado que se
-tira para cambiar de libro. Letra mínima: 26 px.
+columnas: recién agregados en lista y el recuadro de Sorpréndeme (portada, título y
+autor, con un dado pequeño abajo a la derecha para cambiar de libro). Letra mínima: 26 px.
 El RSS no está aquí: se llega desde «Prensa» en la barra de abajo.
 Página 2 («Tu lectura»): racha en cuadritos (tipo GitHub), cifras, gráficos por día de
 la semana y momento del día, y libros terminados en el año, mes a mes.
@@ -222,11 +222,10 @@ function Dado:paintTo(bb, x, y)
     end
 end
 
-local DICHOS = { "El dado eligió", "Hoy te toca", "¿Y si pruebas con…?", "La suerte dice", "Tirada afortunada", "Ni lo pienses" }
 
---- Sorpréndeme en un recuadro con juego: arriba el dado (se toca para tirarlo: cambia de
---- cara y de libro) junto a «Sorpréndeme ›» (lleva a la pantalla con filtros) y una frase
---- según la cara; abajo el libro que salió. Tocar portada o título lo abre; mantener, su ficha.
+--- Sorpréndeme en un recuadro: «Sorpréndeme ›» (lleva a la pantalla con filtros) y un
+--- libro sin empezar al azar con portada, título y autor. Tocar portada o título lo abre;
+--- mantener, su ficha. Un dado pequeño en la esquina de abajo a la derecha elige otro.
 local function modulo_sorpresa(P, e, ancho, alto)
     local rel = 24
     local iw = ancho - 2 * U.px(rel) - 2 * U.px(3)
@@ -244,18 +243,16 @@ local function modulo_sorpresa(P, e, ancho, alto)
         e.cara_dado = (otra >= cara) and (otra + 1) or otra -- nunca la misma cara
         P:reconstruir("ui")
     end
-    local lado = U.px(88)
-    local dado = U.tocable(Dado:new{ lado = lado, cara = cara }, tirar)
-    local tw_cab = iw - lado - U.px(20)
-    local cab = U.fila({ dado, U.hueco_h(20), U.caja({ ancho = tw_cab, alto = lado, valinear = "center" }, U.columna({
-        U.tocable(U.etiqueta("Sorpréndeme ›", nil, 26), function()
-            P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
-        end),
-        U.hueco_v(4),
-        U.linea(libro and (DICHOS[cara] .. ":") or "Toca el dado", "serif_ita", 28, { color = U.GRIS_TEXTO, ancho_max = tw_cab }),
-    })) }, "top")
+    local lado = U.px(52)
+    -- zona táctil más grande que el dibujo
+    local dado = U.tocable(U.caja({ ancho = U.px(84), alto = U.px(84), alinear = "right", valinear = "bottom" },
+        Dado:new{ lado = lado, cara = cara }), tirar)
+    local etiqueta = U.tocable(U.etiqueta("Sorpréndeme ›", nil, 26), function()
+        P:ir("sorpresa", { ruta = libro and libro.ruta or false, motivo = false, sin_resultado = false })
+    end)
+    local alto_et = etiqueta:getSize().h + U.px(16)
     if not libro then
-        return P:modulo(ancho, alto, U.columna({ cab, U.hueco_v(16),
+        return P:modulo(ancho, alto, U.columna({ etiqueta, U.hueco_v(16),
             U.parrafo("No hay libros en la carpeta.", "sans", 26, iw, { color = U.GRIS_TEXTO }) }), { relleno = rel })
     end
     D.estado(libro)
@@ -263,24 +260,25 @@ local function modulo_sorpresa(P, e, ancho, alto)
     local function abrir() P:abrir_libro(libro) end
     local function ficha() P:ver_libro(libro) end
     local sombra = U.px(5)
-    local ph = ih - lado - U.px(18) - sombra
+    local ph = ih - alto_et - sombra
     local pw = math.floor(ph * 2 / 3)
     local portada = U.tocable(U.portada(libro, pw, ph,
-        { sombra = sombra, tam_titulo = 18, tam_autor = 10, relleno = 8, lineas_titulo = 5 }), abrir, ficha)
+        { sombra = sombra, tam_titulo = 20, tam_autor = 11, relleno = 10, lineas_titulo = 5 }), abrir, ficha)
     local tw = iw - pw - sombra - U.px(18)
-    local _, segundos = D.es_corto(libro)
-    local datos = { P.genero_corto(libro.genero) }
-    if segundos then table.insert(datos, "~" .. corta(segundos)) end
     local textos = U.tocable(U.columna({
-        U.parrafo(libro.titulo, "serif_neg", 30, tw, { lineas_max = 3, interlineado = 0.04 }),
-        U.hueco_v(4),
-        U.linea(libro.autor or "", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = tw }),
-        U.hueco_v(8),
-        U.parrafo(table.concat(datos, " · "), "sans_neg", 26, tw, { lineas_max = 2 }),
+        U.parrafo(libro.titulo, "serif_neg", 30, tw, { lineas_max = 4, interlineado = 0.04 }),
+        U.hueco_v(6),
+        U.parrafo(libro.autor or "", "sans", 26, tw, { lineas_max = 2, color = U.GRIS_TEXTO }),
     }), abrir, ficha)
+    local alto_dado = dado:getSize().h
+    local columna = U.columna({
+        textos,
+        U.hueco_v_px(math.max(0, ph + sombra - textos:getSize().h - alto_dado)),
+        U.caja({ ancho = tw, alinear = "right" }, dado),
+    })
     return P:modulo(ancho, alto, U.columna({
-        cab, U.hueco_v(18),
-        U.fila({ portada, U.hueco_h(18), textos }, "top"),
+        etiqueta, U.hueco_v(16),
+        U.fila({ portada, U.hueco_h(18), columna }, "top"),
     }), { relleno = rel })
 end
 

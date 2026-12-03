@@ -128,12 +128,11 @@ guardar("inicio", { pagina = 1 }, "inicio-1")
 guardar("inicio", { pagina = 2 }, "inicio-2")
 guardar("rss", { pagina = 1 }, "prensa")
 
--- Pantalla de bloqueo con PIN (con dos dígitos escritos)
+-- Pantalla de bloqueo con PIN (con un PIN de prueba guardado: sin tecla «→»)
 do
     local Bl = require("bib_bloqueo")
+    Bl.guardar("2580")
     local t = Bl.Teclado:new{ modo = "desbloquear" }
-    t.escrito = "12"
-    t:construir()
     trazos = {}
     t:paintTo(lienzo, 0, 0)
     local f = assert(io.open(salida .. "/bloqueo.svg", "w"))

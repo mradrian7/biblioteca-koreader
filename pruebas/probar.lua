@@ -605,24 +605,46 @@ do
     if type(guardado) ~= "table" or tostring(guardado.huella):find("2580", 1, true) or guardado.pin then
         fallo("el PIN se guardó a la vista")
     end
-    -- máximo 6 dígitos al teclear
+    if guardado.largo ~= 4 then fallo("no se guardó el largo del PIN") end
+    -- máximo 6 dígitos al teclear (al poner un PIN nuevo, que no se comprueba solo)
+    do
+        local tn = Bl.Teclado:new{ modo = "nuevo" }
+        teclear(tn, "12345678")
+        if #tn.escrito ~= 6 then fallo("se pudieron escribir " .. #tn.escrito .. " dígitos") end
+    end
     Bl.bloquear()
     t = Bl.instancia
     if not t or t.modo ~= "desbloquear" then fallo("bloquear no abrió el teclado") end
     pintar_teclado(t, "desbloquear")
-    teclear(t, "12345678")
-    if #t.escrito ~= 6 then fallo("se pudieron escribir " .. #t.escrito .. " dígitos") end
-    t.escrito = ""
-    -- 5 fallos: espera
-    for _ = 1, 5 do teclear(t, "1111"); t:entrar() end
+    -- pantalla limpia: sin hora, título, puntos ni tecla de entrar
+    recorrer(t[1], function(w)
+        if w.text and not w.text:match("^%d$") and w.text ~= "‹" then fallo("al desbloquear se ve «" .. w.text .. "»") end
+    end)
+    -- 5 fallos (se comprueba solo al cuarto dígito): espera
+    for _ = 1, 5 do teclear(t, "1111") end
+    if #t.escrito ~= 0 then fallo("tras fallar quedaron dígitos escritos") end
     if Bl.espera() <= 0 or Bl.espera() > 30 then fallo("tras 5 fallos la espera es " .. Bl.espera()) end
     pintar_teclado(t, "en espera")
     teclear(t, "2580")
     if #t.escrito ~= 0 then fallo("en espera se pudo teclear") end
-    -- pasa la espera: el PIN bueno abre
+    -- pasa la espera: el PIN bueno abre solo, sin tecla de entrar
     G_reader_settings:saveSetting("biblioteca_pin_espera", os.time() - 1)
-    teclear(t, "2580"); t:entrar()
+    teclear(t, "2580")
     if Bl.instancia then fallo("el PIN correcto no desbloqueó") end
+    -- PIN puesto sin largo guardado: sale «→» y al acertar se guarda el largo
+    do
+        local g = G_reader_settings:readSetting("biblioteca_pin")
+        g.largo = nil
+        G_reader_settings:saveSetting("biblioteca_pin", g)
+        Bl.bloquear()
+        local tv = Bl.instancia
+        local flecha = false
+        recorrer(tv[1], function(w) if w.text == "→" then flecha = true end end)
+        if not flecha then fallo("sin largo guardado falta la tecla «→»") end
+        teclear(tv, "2580"); tv:entrar()
+        if Bl.instancia then fallo("con «→» no desbloqueó") end
+        if G_reader_settings:readSetting("biblioteca_pin").largo ~= 4 then fallo("no guardó el largo al acertar") end
+    end
     if G_reader_settings:readSetting("biblioteca_pin_fallos") then fallo("los fallos no se borraron al acertar") end
     -- segunda tanda: 60 s
     G_reader_settings:saveSetting("biblioteca_pin_fallos", 5)
@@ -638,7 +660,8 @@ do
     if not (menu["Cambiar PIN"] and menu["Quitar bloqueo con PIN"]) then fallo("menú ☰ sin cambiar/quitar PIN") end
     menu["Cambiar PIN"].accion()
     t = Bl.instancia
-    teclear(t, "2580"); t:entrar()
+    pintar_teclado(t, "verificar")
+    teclear(t, "2580")
     t = Bl.instancia
     if not t or t.modo ~= "nuevo" then fallo("cambiar PIN no pidió el nuevo") end
     teclear(t, "46"); t:entrar(); teclear(t, "46"); t:entrar()
@@ -649,7 +672,7 @@ do
     if not Bl.activo() then fallo("cancelar quitó el PIN") end
     opciones_menu()["Quitar bloqueo con PIN"].accion()
     t = Bl.instancia
-    teclear(t, "46"); t:entrar()
+    teclear(t, "46")
     if Bl.activo() then fallo("no se quitó el PIN") end
     Biblioteca.onResume({})
     if Bl.instancia then fallo("sin PIN se pidió el PIN al despertar") end

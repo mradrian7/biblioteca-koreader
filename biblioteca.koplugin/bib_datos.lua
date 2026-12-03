@@ -650,20 +650,23 @@ function D.poner_meta_anual(n)
     if G_reader_settings.flush then G_reader_settings:flush() end
 end
 
---- Libros en curso (del historial, sin terminar) con el tiempo que les falta:
---- { libros = { { libro, falta } ... }, total = segundos, n = cuántos }.
-function D.en_curso(max)
-    local res = { libros = {}, total = 0, n = 0 }
-    for _, h in ipairs(D.historial(12)) do
-        local l = h.libro
-        D.estado(l)
-        if l.estado ~= "terminado" and (l.porcentaje or 0) > 0 then
-            local falta = D.tiempo_restante(l)
-            res.n = res.n + 1
-            if falta then res.total = res.total + falta end
-            if #res.libros < (max or 3) then table.insert(res.libros, { libro = l, falta = falta }) end
-        end
+--- Lo leído hoy, esta semana (desde el lunes) y este mes (desde el día 1):
+--- { hoy = { seg, pag }, semana = { seg, pag }, mes = { seg, pag } }. Páginas = páginas pasadas.
+function D.periodos()
+    local res = { hoy = { seg = 0, pag = 0 }, semana = { seg = 0, pag = 0 }, mes = { seg = 0, pag = 0 } }
+    local conn = abrir_estadisticas()
+    if not conn then return res end
+    local hoy0 = medianoche(os.time())
+    local desde_lunes = (os.date("*t").wday + 5) % 7
+    local lunes = medianoche(hoy0 - desde_lunes * 86400 + 3600)
+    local d = os.date("*t")
+    local dia1 = os.time({ year = d.year, month = d.month, day = 1, hour = 0 })
+    for k, desde in pairs({ hoy = hoy0, semana = lunes, mes = dia1 }) do
+        local f = consulta(conn, string.format(
+            "SELECT sum(duration), count(*) FROM page_stat_data WHERE start_time >= %d;", desde))
+        res[k].seg, res[k].pag = numero(f, 1), numero(f, 2)
     end
+    pcall(conn.close, conn)
     return res
 end
 

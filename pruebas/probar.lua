@@ -556,8 +556,8 @@ do
     if not t1:find("50 pág/h", 1, true) then fallo("ritmo del libro: se esperaban 50 pág/h en " .. t1) end
     P:est_de("inicio").pagina = 2; P:construir()
     local t2 = textos()
-    for _, esperado in ipairs({ "RACHA", "ESTA SEMANA", "ESTE MES", "RITMO", "ACTIVIDAD", "TE QUEDA POR LEER",
-        "TU " .. os.date("%Y"), "sobre todo los jueves por la noche", "sesiones de 50 min" }) do
+    for _, esperado in ipairs({ "HOY", "RACHA", "ESTA SEMANA", "ESTE MES", "RITMO", "ESTE AÑO", "TU SEMANA", "ACTIVIDAD",
+        "TERMINADOS EN " .. os.date("%Y"), "sobre todo los jueves por la noche", "50 min/sesión" }) do
         if not t2:find(esperado, 1, true) then fallo("inicio 2 sin «" .. esperado .. "»") end
     end
     local det = D.lectura_detalle()

@@ -8,10 +8,11 @@ El RSS no está aquí: se llega desde «Prensa» en la barra de abajo.
 Tocar un título o una portada abre la ficha del libro (vista previa con sus estadísticas);
 mantenerlo pulsado lo abre directamente. Solo «Continuar» y la portada grande de seguir
 leyendo abren el libro con un toque.
-Página 2 («Tu lectura»), sin cajas y con rayas finas entre bloques: esta semana en grande
-con su comparación y siete barras; racha, mes y ritmo; actividad en cuadritos (tipo
-GitHub) con una frase; lo que queda de los libros empezados; y el año en pequeño
-(terminados, horas, meta opcional y portaditas). Tocar el año fija la meta.
+Página 2 («Tu lectura»), solo resultados (nada de pronósticos), sin cajas y con rayas
+finas entre bloques: hoy, esta semana (desde el lunes) y este mes (desde el 1), con
+tiempo y páginas; la semana día a día comparada con la anterior; racha, ritmo y horas
+del año; actividad en cuadritos (tipo GitHub) con una frase; y los terminados del año en
+pequeño (meta opcional y portaditas). Tocar los terminados fija la meta.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -455,7 +456,7 @@ local function barras_semana(est, ancho, alto)
     local maximo = 0
     for i = 1, 7 do if est.dias[i] > maximo then maximo = est.dias[i] end end
     local slot = math.floor(ancho / 7)
-    local bw = math.floor(slot * 0.46)
+    local bw = math.min(math.floor(slot * 0.46), U.px(36))
     local fila, pie = U.fila({}, "bottom"), U.fila({}, "top")
     for i = 1, 7 do
         local v = est.dias[i]
@@ -490,57 +491,73 @@ local function comparacion(est)
     return "Igual que la semana pasada"
 end
 
-local function bloque_semana(P, est)
-    local ancho_barras = U.px(400)
-    local izq_w = P.CW - ancho_barras - U.px(24)
-    local izq = U.columna({
-        U.etiqueta("Esta semana"),
-        U.hueco_v(4),
-        U.linea(est.semana > 0 and corta(est.semana) or "0 min", "serif_neg", 72),
-        U.hueco_v(2),
-        U.linea(comparacion(est) or " ", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = izq_w }),
-    })
-    return U.extremos(izq, barras_semana(est, ancho_barras, U.px(110)), P.CW, "bottom")
-end
-
---- Cifra sin caja: etiqueta, número grande con unidad y una nota gris.
-local function cifra(ancho, etiqueta, valor, unidad, nota)
-    local fila = { U.linea(valor, "serif_neg", 46) }
+local function cifra(ancho, etiqueta, valor, unidad, nota, tam)
+    local fila = { U.linea(valor, "serif_neg", tam or 46) }
     if unidad and unidad ~= "" then
         table.insert(fila, U.hueco_h(8))
         table.insert(fila, U.linea(unidad, "sans", 26))
     end
-    return U.caja({ ancho = ancho }, U.columna({
+    local col = U.columna({
         U.etiqueta(etiqueta, nil, 26),
         U.hueco_v(4),
         U.fila(fila, "bottom"),
-        U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = ancho }),
-    }))
+        U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO, ancho_max = ancho > 0 and ancho or nil }),
+    })
+    if ancho > 0 then return U.caja({ ancho = ancho }, col) end
+    return col
 end
 
-local function bloque_cifras(P, est, det)
+--- Tres columnas del mismo ancho separadas por rayas finas verticales.
+local function fila_tres(P, columnas)
     local aire = U.px(24)
     local sep = 2 * aire + U.px(2)
     local w = math.floor((P.CW - 2 * sep) / 3)
-    local columnas = {
-        cifra(w, "Racha", tostring(est.racha), est.racha == 1 and "día" or "días",
-            "récord: " .. (est.mejor_racha or 0) .. (est.mejor_racha == 1 and " día" or " días")),
-        cifra(w, "Este mes", det.mes > 0 and corta(det.mes) or "0 min", nil, det.paginas_mes .. " páginas"),
-        cifra(P.CW - 2 * (w + sep), "Ritmo", det.ritmo and tostring(math.floor(det.ritmo + 0.5)) or "–", "pág/h",
-            det.sesion and ("sesiones de " .. corta(det.sesion)) or nil),
-    }
     local alto = 0
     for _, c in ipairs(columnas) do alto = math.max(alto, c:getSize().h) end
     local fila = U.fila({}, "top")
     for i, c in ipairs(columnas) do
-        table.insert(fila, c)
-        if i < #columnas then
+        table.insert(fila, U.caja({ ancho = (i == 3) and (P.CW - 2 * (w + sep)) or w }, c))
+        if i < 3 then
             table.insert(fila, U.hueco_h_px(aire))
             table.insert(fila, U.rect(U.px(2), alto, U.GRIS_PISTA))
             table.insert(fila, U.hueco_h_px(aire))
         end
     end
     return fila
+end
+
+--- Hoy, esta semana (desde el lunes) y este mes (desde el 1): tiempo y páginas.
+local function bloque_periodos(P, per)
+    local function texto(x) return x.seg > 0 and corta(x.seg) or "0 min" end
+    local function pags(x) return x.pag == 1 and "1 página" or (x.pag .. " páginas") end
+    return fila_tres(P, {
+        cifra(0, "Hoy", texto(per.hoy), nil, pags(per.hoy), 52),
+        cifra(0, "Esta semana", texto(per.semana), nil, pags(per.semana), 52),
+        cifra(0, "Este mes", texto(per.mes), nil, pags(per.mes), 52),
+    })
+end
+
+--- La semana día a día (lunes a domingo) con la comparación con la semana pasada.
+local function bloque_semana(P, est)
+    local nota = comparacion(est)
+    return U.columna({
+        U.extremos(U.etiqueta("Tu semana"),
+            U.linea(nota or " ", "sans", 26, { color = U.GRIS_TEXTO }), P.CW, "bottom"),
+        U.hueco_v(12),
+        barras_semana(est, P.CW, U.px(96)),
+    })
+end
+
+--- Racha, ritmo y horas del año.
+local function bloque_cifras(P, est, det, t)
+    local anio_h = math.floor((t.segundos_anio or 0) / 3600 + 0.5)
+    return fila_tres(P, {
+        cifra(0, "Racha", tostring(est.racha), est.racha == 1 and "día" or "días",
+            "récord: " .. (est.mejor_racha or 0) .. (est.mejor_racha == 1 and " día" or " días")),
+        cifra(0, "Ritmo", det.ritmo and tostring(math.floor(det.ritmo + 0.5)) or "–", "pág/h",
+            det.sesion and (corta(det.sesion) .. "/sesión") or nil),
+        cifra(0, "Este año", tostring(anio_h), "h", "desde el 1 de enero"),
+    })
 end
 
 --- Una frase: días leídos de los últimos 60 y, si se nota, el día y la franja preferidos.
@@ -570,72 +587,44 @@ local function bloque_actividad(P, est, det)
     })
 end
 
---- Lo que falta de los libros empezados.
-local function bloque_en_curso(P)
-    local c = D.en_curso(3)
-    if c.n == 0 then return nil end
-    local hijos = {
-        U.etiqueta("Te queda por leer"),
-        U.hueco_v(4),
-        U.fila({
-            U.linea(c.total > 0 and corta(c.total) or "–", "serif_neg", 46), U.hueco_h(10),
-            U.linea("en " .. c.n .. (c.n == 1 and " libro empezado" or " libros empezados"), "sans", 26),
-        }, "bottom"),
-    }
-    for _, x in ipairs(c.libros) do
-        local der = U.linea((x.falta and (corta(x.falta) .. " · ") or "")
-            .. math.floor((x.libro.porcentaje or 0) * 100 + 0.5) .. " %", "sans", 26, { color = U.GRIS_TEXTO })
-        local titulo = U.linea(x.libro.titulo or "", "serif", 28,
-            { ancho_max = P.CW - der:getSize().w - U.px(24) })
-        table.insert(hijos, U.hueco_v(10))
-        table.insert(hijos, U.tocable(U.extremos(titulo, der, P.CW, "center"),
-            function() P:ver_libro(x.libro) end))
-    end
-    return U.columna(hijos)
-end
-
---- El año en pequeño: terminados, horas, meta (si hay) y portaditas de lo terminado.
-local function bloque_anio(P, con_portadas)
-    local t = D.terminados()
+--- Terminados del año, en pequeño: cuántos (y el año pasado), la meta si hay y las
+--- portaditas de lo terminado si caben. Tocar fija la meta.
+local function bloque_terminados(P, t, con_portadas)
     local anio = tonumber(os.date("%Y"))
-    local partes = { t.anio == 1 and "1 libro terminado" or (t.anio .. " libros terminados") }
-    if t.segundos_anio > 0 then table.insert(partes, math.floor(t.segundos_anio / 3600 + 0.5) .. " h de lectura") end
-    if t.anterior > 0 then table.insert(partes, t.anterior .. " en " .. (anio - 1)) end
+    local cuenta = t.anio == 1 and "1 libro" or (t.anio .. " libros")
+    if t.anterior > 0 then cuenta = cuenta .. " · " .. t.anterior .. " en " .. (anio - 1) end
     local hijos = {
-        U.etiqueta("Tu " .. anio),
-        U.hueco_v(6),
-        U.linea(table.concat(partes, " · "), "sans", 26, { ancho_max = P.CW }),
+        U.extremos(U.etiqueta("Terminados en " .. anio), U.linea(cuenta, "sans", 26, { color = U.GRIS_TEXTO }),
+            P.CW, "bottom"),
     }
     local meta = D.meta_anual()
     if meta then
-        local dia = tonumber(os.date("%j"))
-        local esperado = math.floor(meta * dia / 365)
-        local nota
-        if t.anio >= meta then nota = "Meta cumplida"
-        elseif t.anio >= esperado then nota = t.anio .. " de " .. meta .. " · vas al día"
-        else nota = t.anio .. " de " .. meta .. " · " .. (esperado - t.anio) .. " por detrás" end
-        local etq = U.linea(nota, "sans", 26, { color = U.GRIS_TEXTO })
+        local etq = U.linea(t.anio >= meta and "Meta cumplida" or (t.anio .. " de " .. meta), "sans", 26,
+            { color = U.GRIS_TEXTO })
         table.insert(hijos, U.hueco_v(10))
         table.insert(hijos, U.fila({
-            U.barra(P.CW - etq:getSize().w - U.px(20), U.px(12), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO),
+            U.barra(P.CW - etq:getSize().w - U.px(20), U.px(10), math.min(1, t.anio / meta), U.GRIS_PISTA, U.NEGRO),
             U.hueco_h(20), etq,
         }, "center"))
-    else
-        table.insert(hijos, U.linea("Toca para ponerte una meta de libros", "sans", 26, { color = U.GRIS_TEXTO }))
     end
     if con_portadas and #t.libros_anio > 0 then
         local ph = U.px(con_portadas)
         local pw = math.floor(ph * 2 / 3)
-        local sep = U.px(14)
+        local sep = U.px(12)
         local cabe = math.floor((P.CW + sep) / (pw + sep))
         local fila = U.fila({}, "top")
         for i, x in ipairs(t.libros_anio) do
             if i > cabe then break end
             if i > 1 then table.insert(fila, U.hueco_h_px(sep)) end
-            table.insert(fila, U.portada(x.libro, pw, ph, { borde = 2, radio = 6 }))
+            table.insert(fila, U.tocable(U.portada(x.libro, pw, ph,
+                { borde = 2, radio = 6, tam_titulo = 11, tam_autor = 8, relleno = 5, lineas_titulo = 4 }),
+                function() P:ver_libro(x.libro) end))
         end
-        table.insert(hijos, U.hueco_v(14))
+        table.insert(hijos, U.hueco_v(12))
         table.insert(hijos, fila)
+    elseif #t.libros_anio == 0 and not meta then
+        table.insert(hijos, U.hueco_v(4))
+        table.insert(hijos, U.linea("Toca para ponerte una meta de libros", "sans", 26, { color = U.GRIS_TEXTO }))
     end
     return U.tocable(U.columna(hijos), function() P:elegir_meta() end)
 end
@@ -648,13 +637,13 @@ local function pagina2(P)
         P:nav("inicio"),
     }
     local grupos = { P:cabecera("Tu lectura") }
+    local t = D.terminados()
     if est.disponible then
         local det = D.lectura_detalle()
+        table.insert(grupos, bloque_periodos(P, D.periodos()))
         table.insert(grupos, bloque_semana(P, est))
-        table.insert(grupos, bloque_cifras(P, est, det))
+        table.insert(grupos, bloque_cifras(P, est, det, t))
         table.insert(grupos, bloque_actividad(P, est, det))
-        local curso = bloque_en_curso(P)
-        if curso then table.insert(grupos, curso) end
     else
         table.insert(grupos, sin_estadisticas(P))
     end
@@ -671,8 +660,8 @@ local function pagina2(P)
     local raya_h = U.px(2)
     -- El año, con portaditas si caben (más grandes si sobra sitio).
     local anio
-    for _, ph in ipairs({ 120, 96, false }) do
-        anio = bloque_anio(P, ph)
+    for _, ph in ipairs({ 96, 78, false }) do
+        anio = bloque_terminados(P, t, ph)
         local lista = { unpack(grupos) }
         table.insert(lista, anio)
         local huecos = #lista - 1

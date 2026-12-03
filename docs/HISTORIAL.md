@@ -3,6 +3,7 @@
 El historial detallado previo está en `[00] Lab/Kindle/docs/HISTORIAL.md` (carpeta local del Kindle, fuera de este repositorio).
 
 ## 2026-12-03
+- «Tu lectura» solo con resultados, a pedido de Mariano (lo que queda por leer «desmotiva»): fuera «Te queda por leer» (y `D.en_curso`). Arriba, hoy / esta semana (desde el lunes) / este mes (desde el 1) con tiempo y páginas (`D.periodos`); luego la semana día a día con la comparación; racha, ritmo y horas del año; actividad; y los terminados del año en pequeño (portaditas de 96 o 78 px si caben, meta si la hay).
 - Corregido: la portada se veía rota en el inicio (y luego en la ficha) tras abrir la ficha y volver. Causa: si la portada ya tenía el tamaño pedido, `ImageWidget` de KOReader no la escalaba pero la marcaba para liberar, y al cerrar la ficha liberaba la imagen compartida del libro. Ahora `U.portada` dibuja una copia propia (`portada_bb:copy()`); prueba de regresión en `probar.lua`.
 - Notas rediseñada a pedido de Mariano: cada subrayado en un recuadro (cita entre «», nota en cursiva si la hay, libro y página o capítulo; «Por enviar»/«En Notion» si Notion está configurado), los más recientes primero, repartidos en páginas según lo que cabe. Filtro por libro con subrayados («Todos los libros ▾», lista con cuántos tiene cada uno; ✕ para quitarlo).
 - Inicio: tocar un título o una portada abre la ficha del libro (vista previa) en vez de abrirlo; mantener pulsado lo abre. «Continuar» y la portada grande siguen abriéndolo. En «Tu lectura», los libros de «Te queda por leer» también abren la ficha.
